@@ -398,7 +398,7 @@
 
   /* Velvet oriunde */
   #video { position:fixed; z-index:60; overflow:hidden; border-radius:16px; background:#000; box-shadow:0 0 0 2px #fff,0 10px 40px #0008; } #video iframe { display:block; width:100%; height:100%; border:0; }
-  #viewPc.framed:not([hidden]) { padding:0; overflow:hidden; display:flex; } #viewPc iframe { flex:1; width:100%; border:0; background:none; color-scheme:normal; } #video.away { opacity:0; pointer-events:none; z-index:-1; } .docked .page { padding-bottom:216px; } .away:not(.file) #art { width:min(100cqw,100cqh); height:min(100cqw,100cqh); max-height:none; aspect-ratio:auto; object-fit:cover; border:0; box-shadow:none; filter:blur(26px) saturate(1.3); opacity:.75; }
+  .chipbar #phone { order:-1; } #listen { background:var(--green) !important; color:var(--ink) !important; } #viewPc.framed:not([hidden]) { padding:0; overflow:hidden; display:flex; } #viewPc iframe { flex:1; width:100%; border:0; background:none; color-scheme:normal; } #video.away { opacity:0; pointer-events:none; z-index:-1; } .docked .page { padding-bottom:216px; } .away:not(.file) #art { width:min(100cqw,100cqh); height:min(100cqw,100cqh); max-height:none; aspect-ratio:auto; object-fit:cover; border:0; box-shadow:none; filter:blur(26px) saturate(1.3); opacity:.75; }
   #deskMic, #lock, #ytm, body:not(.speech) #mic, .ios .vol, .ios #deskQuieter, .ios #deskLouder { display:none !important; } #viewPc a.button { margin:4px 0 14px; }
 </style>
 </head>
@@ -447,7 +447,7 @@
     <button id="shareOpen" aria-label="Trimite piesa unui prieten"><svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.100.900l-7-4.100a3 3 0 0 0 0-1.600l7-4.100A3 3 0 1 0 15 5l.100.800-7.100 4.100a3 3 0 1 0 0 4.200l7.100 4.100L15 19a3 3 0 1 0 3-3z"/></svg></button>
   </div>
   <div class="chips" id="phone">
-    <button id="listen" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h3v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h3a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></svg><span id="listenText">Direct din site</span></button>
+    <button id="listen" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h3v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h3a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></svg><span id="listenText">Din site</span></button>
     <button id="ytm"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2.500 5.800L16.300 12l-6.800 4.200z" fill-rule="evenodd"/></svg>YouTube Music</button>
   </div></div>
   <div id="timeline">
@@ -861,7 +861,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798389010"; let looked = 0;
+  const MADE = "1798389208"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1025,7 +1025,7 @@ const away = (() => {
     }
     place(); setTimeout(refresh, 300); return true;
   }
-  const label = () => !via ? "Direct din site" : listening ? "În telefon, prin PC" : "Pe PC";
+  const label = () => !via ? "Din site" : listening ? "În telefon" : "Pe PC";
   /** Unde se aude muzica; se poate schimba oricand. */
   function pick() {
     const way = (name, about, on, run) => { const b = make("button", { className: "choice", onclick: () => { $("keysSheet").close(); if (!on) run(); showListen(label()); } }, icon(on ? CHECKED : MONITOR), make("span", {}, name, make("small", { textContent: about }))); b.setAttribute("aria-pressed", on); return b; };
@@ -1642,7 +1642,7 @@ function startLive() {
   if (live.canPlayType("application/vnd.apple.mpegurl") === "") { toast("Browserul ăsta nu poate reda fluxul. Pe iPhone merge."); return; }
   listening = true; liveTries = 0; showListen("Se conectează…"); playLive();
 }
-live.onplaying = () => { if (listening) { liveTries = 0; showListen("În telefon, prin PC"); } };
+live.onplaying = () => { if (listening) { liveTries = 0; showListen(away.label()); } };
 live.onwaiting = () => { if (listening) showListen("Se încarcă…"); };
 live.onerror = live.onended = () => {
   if (!listening || !live.getAttribute("src")) return;
