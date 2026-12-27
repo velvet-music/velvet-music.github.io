@@ -867,7 +867,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798397138"; let looked = 0;
+  const MADE = "1798398848"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -2558,6 +2558,7 @@ function showLook() {
     group("Butoane în player", choice(Object.entries(CHIPS), null, () => {})),
     group("Meniul de jos", ...order(TABS, ui.tabs, ui.noTabs, (tabs, noTabs) => setLook({ tabs, noTabs }))),
     group("Pagina de pornire", choice(ui.tabs.filter(t => !ui.noTabs.includes(t)).map(t => [t, TABS[t]]), ui.start, start => setLook({ start }))),
+    make("div", { className: "actions" }, make("button", { textContent: "Noutăți", onclick: () => { $("uiSheet").close(); openNews(); } })),
     ...away.devGroup(), make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
     sureButton("danger", "", "Revino la aspectul inițial", () => { coverHue = null; setLook(Object.fromEntries(Object.keys(ui).map(k => [k, undefined]))); }));
   const chips = $("uiBody").children[7].querySelectorAll(".tags button");
@@ -3361,6 +3362,33 @@ function pickTown() {
   $("keysSheet").showModal(); input.focus();
 }
 
+// --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
+const NEWS = [
+  ["2026-12-27", "Noutăți", "Aici vezi ce s-a adăugat. Când apare ceva nou, primești un card pe Acasă.", ""],
+  ["2026-12-27", "Alegi tu piesa pentru PC", "Când treci la „Pe PC” în „Unde se aude”, nu mai pornește nimic singur. Cântă piesa pe care o alegi după aceea.", "site"],
+  ["2026-12-27", "Deschide în Spotify", "Butonul e în player și la + de lângă fiecare piesă. În Spotify muzica merge și cu ecranul blocat.", "site"],
+  ["2026-12-27", "Velvet pentru PC, pentru oricine", "Programul se poate descărca de pe pagina PC a site-ului.", "site"],
+  ["2026-12-27", "Velvet consumă mai puțin RAM", "Memoria folosită de program pe PC a scăzut mult.", "pc"],
+  ["2026-12-27", "Ecran negru", "Apasă luna din miniplayer. Muzica merge mai departe și telefonul nu se stinge. Atinge de două ori ca să revii.", "site"],
+  ["2026-12-27", "Sunete și pe Discord", "Panoul de sunete se aude și la prieteni, dacă ai cablul audio și alegi „CABLE Output” în Discord.", "pc"],
+  ["2026-12-27", "Panou de sunete", "Apeși pe telefon și se aude pe PC. Îl găsești pe pagina PC și poți adăuga sunetele tale.", ""],
+  ["2026-12-27", "Vremea", "Alege orașul pe Acasă. Apare și în modul birou, sub ceas.", ""],
+  ["2026-12-27", "Trimite un playlist", "Deschide un playlist și apasă „Trimite”. Prietenul îl adaugă la el dintr-un link.", "site"],
+  ["2026-12-27", "Numele și logoul tău", "Apasă pe numele de sus și pune ce nume și ce poză vrei.", ""],
+].filter(n => !n[3] || n[3] === (KEY ? "pc" : "site"));
+const newsBox = make("div"), newsId = n => n[0] + " " + n[1];
+/** Cate au aparut de la ultima deschidere a listei; prima data, toate. */
+function newsFresh() { let last = ""; try { last = localStorage.getItem("noutati") ?? ""; } catch { /* fara memorie */ } const i = NEWS.findIndex(n => newsId(n) === last); return i < 0 ? NEWS.length : i; }
+function showNews() {
+  const n = newsFresh(); newsBox.replaceChildren(...(n ? [make("button", { className: "choice", onclick: openNews }, make("b", { textContent: "✨", style: "font-size:26px;line-height:1" }), make("span", {}, n === 1 ? "O noutate" : ofMany(n, "noutate", "noutăți"), make("small", { textContent: NEWS[0][1] + (n > 1 ? " și altele" : "") })))] : []));
+}
+function openNews() {
+  const fresh = newsFresh(), day = d => new Date(d + "T12:00").toLocaleDateString("ro", { day: "numeric", month: "long", year: "numeric" });
+  $("keysTitle").textContent = "Noutăți"; $("keysBody").replaceChildren(...NEWS.flatMap(([d, title, text], i) => [...(i && NEWS[i - 1][0] === d ? [] : [make("h3", { textContent: day(d) })]),
+    make("div", { style: "padding:10px 0" }, make("b", { textContent: title }), ...(i < fresh ? [make("span", { textContent: "NOU", style: "margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--green);color:var(--ink);font-size:12px;font-weight:700" })] : []), make("p", { className: "sync", textContent: text, style: "margin:4px 0 0" }))]));
+  try { localStorage.setItem("noutati", newsId(NEWS[0])); } catch { /* fara memorie */ } showNews(); if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
+}
+
 const discoverBox = make("div"); let discoverShown = "", discoverAt = 0;
 function showDiscover(text) {
   if (text === discoverShown) return; discoverShown = text;
@@ -3414,9 +3442,9 @@ function showHome(h) {
   if (h.artists.length) parts.push(head("Artiști de top"), make("div", { className: "shelf artists" }, ...h.artists.map(a =>
     card(a, () => { $("query").value = a.title; go("Search"); $("searchForm").requestSubmit(); }))));
   if (h.charts.length) parts.push(head("Topuri România"), cards(h.charts));
-  $("viewHome").replaceChildren(weatherBox, ...parts);
+  $("viewHome").replaceChildren(newsBox, weatherBox, ...parts);
 }
-showWeather(); loadWeather(); setInterval(() => { if (!document.hidden) loadWeather(); }, 60000);
+showNews(); showWeather(); loadWeather(); setInterval(() => { if (!document.hidden) loadWeather(); }, 60000);
 // Site-ul „Velvet oriunde” deschide direct o sectiune: #pc sau #pc-mixer.
 const pcLink = location.hash.match(/^#pc(?:-(\w+))?$/); let pcPart = PARTS[pcLink?.[1]];
 if (pcLink) history.replaceState(null, "", location.pathname + location.search);
