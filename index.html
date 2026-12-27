@@ -872,7 +872,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798400832"; let looked = 0;
+  const MADE = "1798401268"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1210,25 +1210,28 @@ const away = (() => {
   }
   function tellError(text) { if (devOn || errorsSent >= 3 || /^Script error|ResizeObserver|extension:/i.test(text)) return; errorsSent++; report("eroare", text.replace(/([?#])\S*/g, "$1…")); }
   // --- Raspunsurile la suport: site-ul tine minte biletul fiecarui mesaj si intreaba releul daca a venit ceva. ---
-  const TICKETS = "velvet-suport", answerBox = document.createElement("div"); let ticketsAt = 0;
+  const TICKETS = "velvet-suport", answerBox = document.createElement("div"), talkBox = document.createElement("div"); let ticketsAt = 0, allAt = 0, asking = false;
   const tickets = () => { const list = read(TICKETS, []); return Array.isArray(list) ? list : []; };
   function showAnswers() {
     const fresh = tickets().some(t => t.answers.length > t.seen);
     answerBox.replaceChildren(...(fresh ? [make("button", { className: "choice", onclick: help }, make("b", { textContent: "💬", style: "font-size:26px;line-height:1" }), make("span", {}, "Ai un răspuns de la suport", make("small", { textContent: "Apasă ca să-l citești" })))] : []));
   }
-  async function askAnswers() {
-    if (!RELAY || document.hidden || Date.now() - ticketsAt < 55000) return; ticketsAt = Date.now(); let news = false;
-    for (const t of tickets().filter(t => Date.now() - t.at < 30 * DAY).slice(0, 5)) try {
+  /** Cat astepti un raspuns (foaia deschisa sau mesaj trimis de curand) intreaba la 6 secunde, altfel la 30; mesajele mai vechi, o data pe minut. */
+  async function askAnswers(now) {
+    const list = tickets().filter(t => Date.now() - t.at < 30 * DAY).slice(0, 5); if (!RELAY || document.hidden || asking || !list.length) return;
+    const open = () => $("keysSheet").open && talkBox.isConnected, live = open() || Date.now() - list[0].at < 300000;
+    if (now !== true && Date.now() - ticketsAt < (live ? 6000 : 30000)) return; asking = true; ticketsAt = Date.now(); const all = Date.now() - allAt > 60000; if (all) allAt = Date.now(); let news = false;
+    for (const t of all ? list : list.slice(0, 1)) try {
       const r = await real(RELAY + "/vezi/" + t.id + "/" + t.key, { signal: AbortSignal.timeout(10000) }); if (r.status === 404) { keep(TICKETS, tickets().filter(x => x.id !== t.id)); continue; }
       const got = r.ok ? await r.json() : null; if (!Array.isArray(got) || got.length <= t.answers.length) continue;
       keep(TICKETS, tickets().map(x => x.id === t.id ? { ...x, answers: got.map(String) } : x)); news = true;
-    } catch { /* mai intreaba peste un minut */ }
-    if (news) { showAnswers(); toast("Ai un răspuns de la suport", 6000); }
+    } catch { /* mai intreaba peste cateva secunde */ }
+    asking = false; if (!news) return; if (open()) { showTalk(); talkBox.scrollIntoView({ block: "start" }); } else { showAnswers(); toast("Ai un răspuns de la suport", 6000); }
   }
-  function ticketList() {
-    const list = tickets(); if (!list.length) return []; keep(TICKETS, list.map(t => ({ ...t, seen: t.answers.length }))); showAnswers();
+  function showTalk() {
+    const list = tickets(); talkBox.setAttribute("aria-live", "polite"); talkBox.replaceChildren(); if (!list.length) return; keep(TICKETS, list.map(t => ({ ...t, seen: t.answers.length }))); showAnswers();
     const bubble = (text, mine) => make("p", { textContent: text, style: "margin:6px 0;padding:10px 14px;border-radius:14px;white-space:pre-line;overflow-wrap:anywhere;background:" + (mine ? "var(--soft)" : "var(--green);color:var(--ink)") });
-    return [make("h3", { textContent: "Mesajele tale" }), ...list.slice(0, 5).flatMap(t => [bubble(t.text, true), ...(t.answers.length ? t.answers.map(a => bubble(a)) : [make("p", { className: "sync", textContent: "Trimis. Răspunsul apare aici." })])])];
+    talkBox.append(make("h3", { textContent: "Mesajele tale" }), ...list.slice(0, 5).flatMap(t => [bubble(t.text, true), ...(t.answers.length ? t.answers.map(a => bubble(a)) : [make("p", { className: "sync", textContent: "Trimis. Răspunsul apare aici singur." })])]));
   }
   function help() {
     const text = make("textarea", { placeholder: "Scrie ce nu merge sau ce idee ai", maxLength: 1500 }), contact = make("input", { placeholder: "Discord sau email (opțional)", maxLength: 100, autocomplete: "off", style: "display:block;width:100%;height:48px;margin:10px 0;padding:0 16px;border:0;border-radius:24px;background:var(--soft);color:inherit;font:inherit;font-size:16px;box-sizing:border-box" }), said = make("p", { className: "sync", role: "alert" });
@@ -1236,9 +1239,9 @@ const away = (() => {
     const go = make("button", { className: "main", textContent: "Trimite", onclick: async () => {
       if (text.value.trim().length < 5) { said.textContent = "Scrie câteva cuvinte."; text.focus(); return; } if (Date.now() - helpAt < 30000) { said.textContent = "Ai trimis deja un mesaj. Așteaptă puțin."; return; }
       go.disabled = true; said.textContent = "Trimit…"; const ok = await report("suport", text.value.trim(), contact.value.trim()); go.disabled = false; if (!ok) { said.textContent = "Mesajul nu a plecat. Verifică internetul și încearcă din nou."; return; } helpAt = Date.now(); let t = null; try { t = JSON.parse(ok); } catch { /* releul vechi */ }
-      if (t?.id && t.key) keep(TICKETS, [{ id: String(t.id), key: String(t.key), text: text.value.trim(), at: Date.now(), answers: [], seen: 0 }, ...tickets()].slice(0, 10)); $("keysSheet").close(); toast("Mesaj trimis. Răspunsul apare aici, pe site."); } });
+      if (t?.id && t.key) keep(TICKETS, [{ id: String(t.id), key: String(t.key), text: text.value.trim(), at: Date.now(), answers: [], seen: 0 }, ...tickets()].slice(0, 10)); text.value = ""; said.textContent = ""; showTalk(); $("keysSheet").scrollTop = 0; toast("Mesaj trimis. Răspunsul apare aici singur."); } });
     const faq = (q, a) => make("details", {}, make("summary", { textContent: q, style: "padding:10px 0;font-weight:600;cursor:pointer" }), make("p", { className: "sync", textContent: a }));
-    $("keysTitle").textContent = "Ajutor și suport"; $("keysBody").replaceChildren(...ticketList(),
+    $("keysTitle").textContent = "Ajutor și suport"; showTalk(); $("keysBody").replaceChildren(talkBox,
       faq("Muzica se oprește când blochez telefonul", "YouTube nu lasă muzica să meargă pe un site cu ecranul blocat. Folosește „Ecran negru” din player sau „Deschide în Spotify”."), faq("Google spune că aplicația nu e verificată", "La conectarea cu YouTube apasă Avansat, apoi Accesează Velvet Music. Site-ul poate doar să citească playlisturile."),
       faq("Căutarea nu mai merge", "Căutările gratuite sunt împărțite de toți și se pot termina. Revin a doua zi. Playlisturile și topurile merg în continuare."), faq("Pagina PC nu se conectează", "Pe PC trebuie să fie pornit programul Velvet, iar telefonul să fie pe același Wi-Fi."),
       make("h3", { textContent: "Scrie-ne" }), text, contact, make("p", { className: "sync", textContent: "Trimitem mesajul, contactul dacă îl scrii, tipul telefonului și browserul. Nu scrie parole." }), make("div", { className: "actions" }, go), said);
@@ -1250,7 +1253,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(); setInterval(askAnswers, 60000); document.addEventListener("visibilitychange", askAnswers); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
@@ -3408,6 +3411,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Răspunsuri pe loc", "Răspunsul de la suport apare singur, în câteva secunde, fără să reîncarci pagina.", "site"],
   ["2026-12-27", "Răspuns la suport", "Scrii din „Ajutor și suport”, iar răspunsul apare chiar pe site: un card pe Acasă și conversația în același loc.", "site"],
   ["2026-12-27", "Versuri", "Apasă „Versuri” în player. Textul merge odată cu piesa, iar dacă atingi un vers, muzica sare acolo.", ""],
   ["2026-12-27", "Ajutor și suport", "Ceva nu merge sau ai o idee? Apasă paleta de sus, apoi „Ajutor și suport”, și scrie-ne.", "site"],
