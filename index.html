@@ -867,7 +867,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798391548"; let looked = 0;
+  const MADE = "1798394800"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1020,7 +1020,7 @@ const away = (() => {
   async function pc() {
     clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
     const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: pc });
-    if (!CASA || !homeKey()) { pcNote("De aici controlezi un PC cu Windows pe care e pornit programul Velvet. Dacă îl ai, stai pe Wi-Fi-ul de acasă, scanează o dată codul QR din Velvet cu browserul acesta, apoi conectează. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: pair })); return; }
+    if (!CASA || !homeKey()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, scanează o dată codul QR din Velvet cu browserul acesta, apoi conectează. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: pair }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
     pcNote("Caut PC-ul…"); try { await real(CASA + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(6000) }); }
     catch { if (turn === pcTry && !box.hidden) pcNote("Nu găsesc PC-ul. Merge doar pe internetul de acasă, cu PC-ul pornit.", again()); return; }
     if (turn !== pcTry || box.hidden) return;
