@@ -454,6 +454,7 @@
     <button id="queueOpen"><svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 4h12v2H3zm0 4h8v2H3zm11-1v8l6-4z"/></svg>Urmează</button>
     <button id="like" aria-label="Apreciază piesa" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path id="likeIcon"/></svg></button>
     <button id="keep" aria-label="Salvează piesa în playlist"><svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 4h12v2H3zm0 4h8v2H3zm14-1h2v4h4v2h-4v4h-2v-4h-4v-2h4z"/></svg></button>
+    <button id="sleepOpen"><svg viewBox="0 0 24 24"><path d="M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.600 3.600 2.100-1 1.700L11 14.700V8h2zM5.600 2.200l1.300 1.500-4 3.400-1.300-1.500zm12.800 0 4 3.400-1.300 1.500-4-3.400z"/></svg><span id="sleepText">Oprire automată</span></button>
     <button id="words"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></svg>Versuri</button>
     <button id="shareOpen" aria-label="Trimite piesa unui prieten"><svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.100.900l-7-4.100a3 3 0 0 0 0-1.600l7-4.100A3 3 0 1 0 15 5l.100.800-7.100 4.100a3 3 0 1 0 0 4.200l7.100 4.100L15 19a3 3 0 1 0 3-3z"/></svg></button>
   </div>
@@ -885,7 +886,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798403456"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798404013"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -991,6 +992,7 @@ const away = (() => {
     await filesReady;
     const get = method === "GET", num = name => q.has(name) ? Number(q.get(name)) : NaN, mix = q.get("shuffle") === "true", [, a, b, c, d] = path.split("/").slice(1);
     if (path === "/api/state") return json(now());
+    if (path === "/api/sleep") { if (!get) setRest(num("minutes")); return json({ left: restAt ? Math.ceil((restAt - Date.now()) / 1000) : 0 }); }
     if (path === "/api/cmd") { command(q.get("c"), num("v")); return json({ ok: true }); }
     if (path === "/api/look") { keep(LOOKS, body); return done(); }
     if (path === "/api/search") return json(await search(q.get("q").trim()));
@@ -1033,7 +1035,7 @@ const away = (() => {
   window.fetch = async (input, init = {}) => {
     if (typeof input !== "string" || !input.startsWith("/api/")) return real(input, init);
     const u = new URL(input, location.origin);
-    if (via && /^\/api\/(state|cmd|queue|listen)\b/.test(u.pathname)) return toPc(u, init);
+    if (via && /^\/api\/(state|cmd|queue|listen|sleep)\b/.test(u.pathname)) return toPc(u, init);
     if (via && /^\/api\/(dj|synced)\/[\w-]+\/play$/.test(u.pathname)) { const r = await toPc(u, init).catch(() => null); if (r?.ok) return r; }
     try { return await answer((init.method ?? "GET").toUpperCase(), u.pathname, u.searchParams, init.body ? JSON.parse(init.body) : null); } catch (e) { console.warn(e); return new Response(null, { status: 502 }); }
   };
@@ -1099,7 +1101,7 @@ const away = (() => {
     } else {
       real(pcUrl("/api/cmd", { c: "pause" }), { method: "POST" }).catch(() => { }); via = false; sessionStorage.removeItem(ONPC); document.body.classList.toggle("file", isFile()); screen();
     }
-    place(); setTimeout(refresh, 300); return true;
+    place(); setTimeout(refresh, 300); setTimeout(loadSleep, 400); return true;
   }
   /** Dupa o reincarcare ramane alegerea dinainte; altfel piesa ar porni in telefon peste cea de pe PC. */
   async function stillPc() {
@@ -1278,7 +1280,7 @@ const away = (() => {
     $("keysTitle").textContent = "Ajutor și suport"; showTalk(); $("keysBody").replaceChildren(talkBox,
       faq("Muzica se oprește când blochez telefonul", "YouTube nu lasă muzica să meargă pe un site cu ecranul blocat. Folosește „Ecran negru” din player sau „Deschide în Spotify”."), faq("Google spune că aplicația nu e verificată", "La conectarea cu YouTube apasă Avansat, apoi Accesează Velvet Music. Site-ul poate doar să citească playlisturile."),
       faq("Căutarea nu mai merge", "Căutările gratuite sunt împărțite de toți și se pot termina. Revin a doua zi. Playlisturile și topurile merg în continuare."), faq("Pagina PC nu se conectează", "Pe PC trebuie să fie pornit programul Velvet, iar telefonul să fie pe același Wi-Fi."),
-      make("h3", { textContent: "Scrie-ne" }), text, contact, make("p", { className: "sync", textContent: "Trimitem mesajul, contactul dacă îl scrii, tipul telefonului și browserul. Nu scrie parole." }), make("div", { className: "actions" }, go), said);
+      make("div", { className: "actions" }, make("button", { textContent: "Vezi ghidul", onclick: () => { $("keysSheet").close(); guide(); } })), make("h3", { textContent: "Scrie-ne" }), text, contact, make("p", { className: "sync", textContent: "Trimitem mesajul, contactul dacă îl scrii, tipul telefonului și browserul. Nu scrie parole." }), make("div", { className: "actions" }, go), said);
     if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
   }
   /** Dupa ce pagina e gata. */
@@ -1287,7 +1289,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); stillPc(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); stillPc(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); if (firstTime) { try { localStorage.setItem("noutati", newsId(NEWS[0])); } catch { /* fara memorie */ } showNews(); } if (firstTime && !location.hash) setTimeout(() => { if (!document.querySelector("dialog[open]")) guide(); }, 1200); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
@@ -1302,9 +1304,30 @@ const away = (() => {
     return make("div", { className: "group" }, make("h3", { textContent: "Economie de baterie" }), make("div", { className: "tags" }, ...[[true, "Pornită"], [false, "Oprită"]].map(([v, text]) => make("button", { textContent: text, className: saver === v ? "on" : "", onclick: () => set(v) }))),
       make("p", { className: "sync", textContent: "După un minut fără atingeri, ecranul devine negru cât cântă muzica. Dacă nu cântă nimic, telefonul se poate stinge." })); };
   async function wake() {
+    if (resting) return;
     if (saver && Date.now() - touched > 120000 && !via && !want) return;
     if (document.hidden || lampAsk || lamp && !lamp.released) return; lampAsk = true;
     try { lamp = await navigator.wakeLock?.request("screen"); } catch { /* mai incearca la urmatoarea atingere */ } lampAsk = false;
+  }
+  // --- Oprire automata in site: scade volumul (pe iPhone nu se poate din pagina), pune pauza si lasa ecranul sa se stinga ---
+  let restAt = 0, restVolume = null, resting = false;
+  function setRest(minutes) { if (restVolume !== null) { mine.volume = restVolume; restVolume = null; volume(); } restAt = minutes ? Date.now() + minutes * 60000 : 0; resting = false; }
+  setInterval(() => {
+    if (!restAt) return; const left = restAt - Date.now(), plays = !via && (state === 1 || state === 3);
+    if (left > 20000) return; if (left > 0) { if (plays && !apple) { restVolume ??= mine.volume; mine.volume = Math.round(restVolume * left / 20000); volume(); } return; }
+    const was = restVolume; restAt = 0; if (!via) command("pause"); setTimeout(() => { if (was !== null) { mine.volume = was; restVolume = null; volume(); save(); } refresh(); }, 1200);
+    resting = true; lamp?.release?.().catch(() => { }); loadSleep();
+  }, 1000);
+  for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => { if (resting) { resting = false; wake(); } }, true);
+
+  // --- Ghidul de la prima vizita ---
+  const GUIDE = "velvet-ghid", firstTime = !Object.keys(localStorage).some(k => k.startsWith("velvet-"));
+  function guide() {
+    const pages = [["🎧", "Bun venit în Velvet Music", "Caută orice piesă și ascult-o gratuit, direct din site. Pe Acasă găsești topuri și un DJ care face coada în locul tău."], ["📂", "Muzica ta", "Fă playlisturi cu butonul + de lângă piese. Dacă vrei, conectează-te cu YouTube și îți apar playlisturile de acolo. Site-ul doar le citește."], ["🎨", "Fă-l al tău", "Din paleta din stânga sus alegi culori și teme. În player ai versuri, ecran negru și oprire automată. Dacă ceva nu merge, scrie-ne din „Ajutor și suport”."]];
+    const box = make("dialog", { id: "guide" }), close = () => { keep(GUIDE, 1); box.close(); box.remove(); }; let i = 0; box.setAttribute("aria-labelledby", "guideTitle"); box.oncancel = () => { keep(GUIDE, 1); setTimeout(() => box.remove(), 0); };
+    const show = () => { const [face, title, text] = pages[i], last = i === pages.length - 1, go = make("button", { className: "main", textContent: last ? "Încep" : "Înainte", onclick: () => { if (last) close(); else { i++; show(); } } });
+      box.replaceChildren(make("div", { textContent: face, style: "font-size:56px;line-height:1.2;text-align:center" }), make("h2", { id: "guideTitle", textContent: title, style: "text-align:center;font-size:22px" }), make("p", { textContent: text, style: "text-align:center;line-height:1.5" }), make("p", { className: "sync", textContent: `${i + 1} din ${pages.length}`, style: "text-align:center" }), make("div", { className: "actions" }, go, ...(last ? [] : [make("button", { textContent: "Sari peste", onclick: close })]))); go.focus(); };
+    document.body.append(box); show(); box.showModal();
   }
   // --- Ecran negru: muzica merge mai departe, telefonul consuma mai putin, iar atingerile din buzunar nu apasa nimic ---
   const MOON = "M20.400 14.600A8.500 8.500 0 0 1 9.400 3.600 8.500 8.500 0 1 0 20.400 14.600z"; let night, nightTap = 0, nightHint;
@@ -1376,7 +1399,7 @@ async function act(c) {
 // --- Aspect: ales pe telefon, pastrat pe PC ---
 const TABS = { Home: "Acasă", Player: "Acum", Search: "Caută", Lists: "Playlist-uri", Pc: "PC" };
 const PARTS = { scenes: "Scene", server: "Server FiveM", health: "Monitor PC", net: "Internet", care: "Programe și discuri", sessions: "Performanță în jocuri", mixer: "Mixerul din Windows", sound: "Egalizator", party: "Petrecere", film: "Filmare", sounds: "Panou de sunete", tools: "Ecran și fișiere", voice: "Voce", launch: "Pornește", output: "Sunetul iese prin", power: "Calculator" };
-const CHIPS = { queueOpen: "Urmează", words: "Versuri", like: "Apreciere", keep: "Salvează în playlist", shareOpen: "Trimite piesa" };
+const CHIPS = { queueOpen: "Urmează", words: "Versuri", sleepOpen: "Oprire automată", like: "Apreciere", keep: "Salvează în playlist", shareOpen: "Trimite piesa" };
 const COLORS = { "#2fe57f": "Verde", "#38bdf8": "Albastru", "#a78bfa": "Mov", "#f472b6": "Roz", "#ff6b5a": "Roșu", "#fb923c": "Portocaliu", "#facc15": "Auriu", "#e5e7eb": "Argintiu" };
 // --- Tematici: "auto" urmareste calendarul telefonului ---
 const THEMES = {
@@ -2787,6 +2810,36 @@ function openHeat(limit) {
   $("keysSheet").showModal();
 }
 
+// --- Oprire automata: ceasul merge acolo unde canta muzica (pe PC sau in site), aici doar il pornim si il aratam ---
+let sleepEnd = 0;
+const sleepLeft = () => Math.max(0, Math.ceil((sleepEnd - Date.now()) / 60000));
+function showSleep() { const n = sleepLeft(); $("sleepText").textContent = n ? n + " min" : "Oprire automată"; $("sleepOpen").classList.toggle("on", n > 0); }
+async function loadSleep() { try { const r = await fetch(url("/api/sleep"), { signal: AbortSignal.timeout(5000) }); if (r.ok) { const { left } = await r.json(); sleepEnd = left ? Date.now() + left * 1000 : 0; } } catch { /* data viitoare */ } showSleep(); }
+function openSleep() {
+  const set = async minutes => {
+    try { const r = await fetch(url("/api/sleep", { minutes }), { method: "POST", signal: AbortSignal.timeout(8000) }); if (!r.ok) throw 0; sleepEnd = minutes ? Date.now() + minutes * 60000 : 0; }
+    catch { toast("Nu am putut porni ceasul. Dacă muzica e pe PC, actualizează Velvet."); return; }
+    showSleep(); $("keysSheet").close(); toast(minutes ? `Muzica se oprește în ${minutes} de minute.` : "Oprirea automată e anulată.");
+  };
+  const n = sleepLeft(); $("keysTitle").textContent = "Oprire automată"; $("keysBody").replaceChildren(make("p", { textContent: n ? `Muzica se oprește în ${n} min.` : "Muzica scade încet și se oprește singură." }),
+    make("div", { className: "tags" }, ...[15, 30, 45, 60, 90].map(m => make("button", { textContent: m + " min", onclick: () => set(m) }))), ...(n ? [make("div", { className: "actions" }, make("button", { textContent: "Anulează oprirea", onclick: () => set(0) }))] : []));
+  $("keysSheet").showModal();
+}
+$("sleepOpen").onclick = openSleep; setInterval(showSleep, 15000); document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSleep(); }); setTimeout(loadSleep, 1500);
+
+// --- Alertele PC-ului pe Discord ---
+const alertBox = make("div", { style: "margin-top:8px" });
+async function loadAlerts() { try { const r = await fetch(url("/api/pc/alerts"), { signal: AbortSignal.timeout(4000) }); if (r.ok) showAlerts(await r.json()); } catch { /* data viitoare */ } }
+function showAlerts(a) {
+  alertBox.replaceChildren(...(a.can ? [make("button", { className: "choice", onclick: () => openAlerts(a) }, icon(BELL), make("span", {}, a.on ? "Alerte pe Discord pornite" : "Alerte pe Discord oprite", make("small", { textContent: "Placa video, discuri, serverul FiveM" })))] : []));
+}
+function openAlerts(a) {
+  $("keysTitle").textContent = "Alerte pe Discord"; const turn = async on => { if (await api("POST", "/api/pc/alerts", { query: { on } })) { showAlerts({ can: true, on }); $("keysSheet").close(); toast(on ? "Alerte pornite" : "Alerte oprite"); } };
+  $("keysBody").replaceChildren(make("p", { textContent: "Primești mesaj când placa video stă fierbinte, un disc e aproape plin sau serverul FiveM nu răspunde de două minute. PC-ul trebuie să fie pornit." }),
+    make("div", { className: "actions" }, make("button", { className: "main", textContent: a.on ? "Oprește alertele" : "Pornește alertele", onclick: () => turn(!a.on) }), make("button", { textContent: "Trimite o probă", onclick: async () => { let ok = false; try { ok = (await (await fetch(url("/api/pc/alerts/test"), { method: "POST", signal: AbortSignal.timeout(15000) })).json()).ok; } catch { /* spunem mai jos */ } toast(ok ? "Trimis. Uită-te pe Discord." : "Nu a plecat. Verifică internetul PC-ului."); } })));
+  $("keysSheet").showModal();
+}
+
 // --- Internetul PC-ului ---
 const netBox = make("div"), netSaid = make("p", { className: "sync netsaid" }), netNow = make("p", { className: "sync" }); let netGauges = null, netAsking = false, netAt = 0, speeding = false;
 const megabits = n => n == null ? "–" : n.toLocaleString("ro", { maximumFractionDigits: n < 10 ? 1 : 0 });
@@ -3112,7 +3165,7 @@ function showPc(pc) {
   parts.party = [make("h3", { textContent: "Petrecere" }), partyBox];
   parts.server = [make("h3", { textContent: "Server FiveM" }), serverBox, make("button", { className: "choice", style: "margin-top:8px", onclick: tuneFivem }, icon(BOLT), make("span", {}, "Optimizează FiveM", make("small", { textContent: "Mai mult loc pentru joc și fără resturi" })))];
   parts.sessions = [make("h3", { textContent: "Performanță în jocuri" }), sessionBox];
-  parts.health = [make("h3", { textContent: "Monitor PC" }), healthBox, heatBox];
+  parts.health = [make("h3", { textContent: "Monitor PC" }), healthBox, heatBox, alertBox];
   parts.net = [make("h3", { textContent: "Internet" }), netBox];
   parts.care = [make("h3", { textContent: "Programe și discuri" }), make("button", { className: "choice", onclick: openTasks }, icon(LAYERS), make("span", {}, "Programe pornite", make("small", { textContent: "Vezi ce ține memoria și închide de aici" }))),
     make("button", { className: "choice", onclick: tuneWindows }, icon(BOLT), make("span", {}, "Optimizează Windows", make("small", { textContent: "Verifică setările pentru jocuri și curăță resturile" }))), diskBox];
@@ -3449,6 +3502,9 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Oprire automată", "În player, alegi 15–90 de minute. Muzica scade încet și se oprește singură, bun când adormi.", ""],
+  ["2026-12-27", "Alerte de la PC pe Discord", "Placa video prea fierbinte, disc aproape plin sau serverul FiveM căzut. Pe pagina PC, la Monitor PC.", "pc"],
+  ["2026-12-27", "Ghid pentru început", "Trei ecrane scurte la prima vizită. Îl revezi din „Ajutor și suport”.", "site"],
   ["2026-12-27", "Coperte mai clare", "Copertele mari se iau la cea mai bună calitate pe care o are piesa.", ""],
   ["2026-12-27", "Mai multe versuri", "Caut mai bine piesele cu mai mulți artiști. Dacă tot lipsesc versurile, le poți lipi tu și rămân salvate.", ""],
   ["2026-12-27", "Reparat: „Pe PC”", "Când alegi „Pe PC”, telefonul tace de tot. Alegerea rămâne și dacă se reîncarcă pagina.", "site"],
