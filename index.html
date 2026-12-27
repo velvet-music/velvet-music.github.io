@@ -765,7 +765,7 @@ const away = (() => {
     if (!videos) try {
       const d = await google("search", { part: "snippet", type: "video", videoCategoryId: "10", videoEmbeddable: "true", maxResults: "25", q });
       videos = (d.items ?? []).filter(x => goodId(x.id?.videoId)).map(x => found(x.id.videoId, x.snippet)); keep(FOUND, [{ q: id, at: Date.now(), songs: videos }, ...old].slice(0, 40));
-    } catch (e) { videos = []; if (/^Ai terminat/.test(e.message) && !read(KEYNAME, "")) askKey(q, true); else toast(e instanceof TypeError || e.name === "TimeoutError" ? "Nu am ajuns la YouTube. Verifică internetul." : e.message); }
+    } catch (e) { videos = []; if (/^Ai terminat/.test(e.message) && !read(KEYNAME, "")) { askKey(q, true); if (!sim.quota && Date.now() - read("velvet-limita", 0) > DAY / 2 && !devOn) report("limita").then(ok => ok && keep("velvet-limita", Date.now())); } else toast(e instanceof TypeError || e.name === "TimeoutError" ? "Nu am ajuns la YouTube. Verifică internetul." : e.message); }
     mine.searches = [q, ...mine.searches.filter(x => plain(x) !== id)].slice(0, 8); save();
     return { songs, videos: videos.filter(v => !songs.some(s => s.id === v.id)) };
   }
@@ -818,7 +818,7 @@ const away = (() => {
     history.replaceState(null, "", location.pathname); const right = sessionStorage.getItem("cont"); sessionStorage.removeItem("cont");
     if (!right || q.get("state") !== right) { toast("Conectarea nu a fost pornită de aici. Încearcă din nou."); return; }
     if (q.has("error")) { toast("Nu ai dat voie, deci nu am luat nimic."); return; }
-    sessionStorage.setItem(PASS, JSON.stringify({ token: q.get("access_token"), until: Date.now() + (Number(q.get("expires_in")) || 3600) * 1000 - 60000 })); bring(true);
+    sessionStorage.setItem(PASS, JSON.stringify({ token: q.get("access_token"), until: Date.now() + (Number(q.get("expires_in")) || 3600) * 1000 - 60000 })); bring(true); setTimeout(() => greet("cont"), 3000);
   }
   function signOut() {
     if (!confirm("Deconectezi contul YouTube? Playlisturile lui dispar de pe site, nu și din YouTube.")) return; const token = pass();
@@ -867,7 +867,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798396533"; let looked = 0;
+  const MADE = "1798397138"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1063,7 +1063,7 @@ const away = (() => {
     if (on === via) return true;
     if (on) {
       if (!CASA || !homeKey()) { toast("Întâi te recunoaște PC-ul. Apoi apasă din nou.", 5000); sessionStorage.removeItem("casa-cerut"); command("pause"); go("Pc"); return false; }
-      const song = want && queue[at] && !isFile() ? queue[at] : null; command("pause"); via = true; shownOn = ""; document.body.classList.add("file"); if (song) sendPc(song);
+      command("pause"); via = true; shownOn = ""; document.body.classList.add("file"); // PC-ul nu porneste nimic singur: canta abia piesa aleasa dupa comutare
     } else {
       real(pcUrl("/api/cmd", { c: "pause" }), { method: "POST" }).catch(() => { }); via = false; document.body.classList.toggle("file", isFile()); screen();
     }
@@ -1075,8 +1075,8 @@ const away = (() => {
     const way = (name, about, on, run) => { const b = make("button", { className: "choice", onclick: () => { $("keysSheet").close(); if (!on) run(); showListen(label()); } }, icon(on ? CHECKED : MONITOR), make("span", {}, name, make("small", { textContent: about }))); b.setAttribute("aria-pressed", on); return b; };
     $("keysTitle").textContent = "Unde se aude"; $("keysBody").replaceChildren(
       way("Direct din site", "Oriunde ești, cu site-ul deschis pe ecran", !via, () => { if (listening) stopListening(); viaPc(false); toast("Piesele cântă direct din site."); }),
-      way("În telefon, prin PC", "Merge și cu ecranul blocat. Acasă, cu PC-ul pornit", via && listening, () => { if (viaPc(true)) { startLive(); toast("Muzica de pe PC vine în telefon."); } }),
-      way("Pe PC", "Se aude în boxele PC-ului, iar telefonul e telecomandă", via && !listening, () => { if (viaPc(true)) { if (listening) stopListening(); toast("Muzica se aude pe PC."); } }));
+      way("În telefon, prin PC", "Merge și cu ecranul blocat. Acasă, cu PC-ul pornit", via && listening, () => { if (viaPc(true)) { startLive(); toast("Alege o piesă din site. O cântă PC-ul și se aude în telefon.", 5000); } }),
+      way("Pe PC", "Se aude în boxele PC-ului, iar telefonul e telecomandă", via && !listening, () => { if (viaPc(true)) { if (listening) stopListening(); toast("Alege o piesă din site. Se va auzi pe PC.", 5000); } }));
     $("keysSheet").showModal();
   }
   const CHECKED = "M9 16.200 4.800 12l-1.400 1.400L9 19 21 7l-1.400-1.400z";
@@ -1092,6 +1092,7 @@ const away = (() => {
   // --- Developer: apare doar in browserul deblocat cu linkul secret; aici sta numai amprenta lui. Panoul arata si schimba doar lucruri din browserul acesta. ---
   const DEVNAME = "velvet-dev", DEVMARK = "7ec6704939c1ba65a84eec496d48b6fc3c754c500f0a5a92678fc1bfa5f4d731", slips = []; let devOn = false;
   const slip = text => { slips.push(new Date().toLocaleTimeString("ro") + "  " + String(text).slice(0, 300)); if (slips.length > 40) slips.shift(); };
+  addEventListener("error", e => { if (e.message) tellError(e.message + " (" + String(e.filename).split(/[?#]/)[0].split("/").pop() + ":" + e.lineno + ")"); });
   addEventListener("error", e => slip(e.message || "nu s-a incarcat: " + (e.target?.src || e.target?.href || "?").split("?")[0]), true); addEventListener("unhandledrejection", e => slip(e.reason?.message ?? e.reason)); addEventListener("securitypolicyviolation", e => slip("blocat: " + e.violatedDirective + " " + e.blockedURI));
   async function devCheck() {
     const given = location.hash.match(/^#dev=([0-9a-f]{32})$/)?.[1]; if (given) history.replaceState(null, "", location.pathname);
@@ -1122,7 +1123,7 @@ const away = (() => {
     } }, a, b, make("label", { style: "display:flex;align-items:center;gap:10px;margin:0 0 16px" }, stay, "Ține-mă logat"), make("div", { className: "actions" }, go), said);
     $("keysTitle").textContent = "Logare developer"; $("keysBody").replaceChildren(form); if (!$("keysSheet").open) $("keysSheet").showModal(); mail.focus();
   }
-  const devGroup = () => devOn ? [make("div", { className: "group" }, make("h3", { textContent: "Developer" }), make("div", { className: "actions" }, make("button", { textContent: "Deschide panoul", onclick: () => { $("uiSheet").close(); devPanel(); } })))] : [make("div", { className: "actions" }, make("button", { textContent: "Logare developer", onclick: () => { $("uiSheet").close(); devLogin(); } }))];
+  const devGroup = () => [...(RELAY ? [make("div", { className: "actions" }, make("button", { textContent: "Ajutor și suport", onclick: () => { $("uiSheet").close(); help(); } }))] : []), ...(devOn ? [make("div", { className: "group" }, make("h3", { textContent: "Developer" }), make("div", { className: "actions" }, make("button", { textContent: "Deschide panoul", onclick: () => { $("uiSheet").close(); devPanel(); } })))] : [make("div", { className: "actions" }, make("button", { textContent: "Logare developer", onclick: () => { $("uiSheet").close(); devLogin(); } }))])];
   function devFacts() {
     const size = k => Math.round((localStorage.getItem(k)?.length ?? 0) / 1024), total = Object.keys(localStorage).reduce((n, k) => n + size(k), 0);
     return [["Versiune", +MADE ? new Date(MADE * 1000).toLocaleString("ro", { dateStyle: "medium", timeStyle: "short" }) : "?"], ["Player YouTube", !frame ? "nepornit" : (ready ? "gata" : "se încarcă") + ", stare " + state], ["Se aude", label()], ["Ecran ținut pornit", !navigator.wakeLock ? "browserul nu știe" : lamp && !lamp.released ? "da" : "nu"],
@@ -1184,9 +1185,36 @@ const away = (() => {
       make("details", {}, make("summary", { textContent: `Rețea: ultimele cereri (${searches} căutări acum)`, style: "padding:12px 0;font-weight:600;cursor:pointer" }), ...devList(calls)),
       make("details", {}, make("summary", { textContent: "Memorie: ce ține browserul", style: "padding:12px 0;font-weight:600;cursor:pointer" }), ...devList(devStore())),
       make("h3", { textContent: "Copie de siguranță" }), make("p", { className: "sync", textContent: "Playlisturi, aspect, nume, logo și oraș. Fără chei și fără piesele adăugate din telefon." }), pair2(act("Salvează copia", devSave), act("Pune copia la loc", () => { const f = make("input", { type: "file", accept: ".json,application/json", onchange: () => { if (f.files[0]) devRestore(f.files[0]); } }); f.click(); })),
-      make("h3", { textContent: "Unelte" }), pair2(act("Reîncarcă site-ul", () => location.reload()), act("Golește căutările", () => { localStorage.removeItem(FOUND); localStorage.removeItem(TOPS); toast("Căutările și topurile salvate au fost golite"); devPanel(); })), pair2(act("Vezi limita căutării", () => { $("keysSheet").close(); askKey("", true); }), act("Vezi ecranul negru", () => { $("keysSheet").close(); nightOn(); })),
+      make("h3", { textContent: "Unelte" }), pair2(act("Reîncarcă site-ul", () => location.reload()), act("Golește căutările", () => { localStorage.removeItem(FOUND); localStorage.removeItem(TOPS); toast("Căutările și topurile salvate au fost golite"); devPanel(); })), pair2(act("Vezi limita căutării", () => { $("keysSheet").close(); askKey("", true); }), act("Vezi ecranul negru", () => { $("keysSheet").close(); nightOn(); })), ...(RELAY ? [pair2(act("Trimite o probă pe Discord", async () => toast(await report("proba", "Alertele merg.") ? "Trimis. Uită-te pe Discord." : "Releul nu a răspuns bine.")))] : []),
       make("h3", { textContent: "Administrare" }), pair2(link("Căutări folosite azi", "https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas"), link("Conectări Google", "https://console.cloud.google.com/auth/audience")), pair2(link("GitHub", "https://github.com/velvet-music/velvet-music.github.io"), link("Descărcări Velvet", "https://github.com/velvet-music/velvet-music.github.io/releases")),
       sureButton("danger", "", "Deloghează-te", () => { localStorage.removeItem(DEVNAME); devOn = false; $("keysSheet").close(); toast("Te-ai delogat"); }));
+    if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
+  }
+  // --- Alerte si suport: pleaca la releu, care le pune pe Discord. Fara nume, email, piese, cautari sau alte date despre cine foloseste site-ul. ---
+  const RELAY = "", MET = "velvet-salutat"; let errorsSent = 0, helpAt = 0;
+  const device = () => (/iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "calculator") + ", " + (navigator.userAgent.match(/(CriOS|FxiOS|EdgiOS|Edg|OPR|Firefox|Chrome|Version)\/\d+/)?.[0].replace("CriOS", "Chrome").replace("Version", "Safari") ?? "alt browser") + ", versiunea " + (+MADE ? new Date(MADE * 1000).toLocaleString("ro", { dateStyle: "short", timeStyle: "short" }) : "?");
+  async function report(kind, text = "", contact = "") {
+    if (!RELAY) return false;
+    try { return (await real(RELAY, { method: "POST", body: JSON.stringify({ kind, text, contact, from: device() }), signal: AbortSignal.timeout(12000) })).ok; } catch { return false; }
+  }
+  /** O singura data in fiecare browser; cine foloseste deja site-ul nu e anuntat ca nou, iar developerul deloc. */
+  async function greet(kind) {
+    if (!RELAY || devOn) return; const met = read(MET, {}); if (met[kind]) return;
+    if (kind === "vizita" && Object.keys(localStorage).some(k => k.startsWith("velvet-") && k !== MET)) { keep(MET, { ...met, vizita: 1 }); return; }
+    if (await report(kind)) keep(MET, { ...read(MET, {}), [kind]: 1 });
+  }
+  function tellError(text) { if (devOn || errorsSent >= 3 || /^Script error|ResizeObserver|extension:/i.test(text)) return; errorsSent++; report("eroare", text.replace(/([?#])\S*/g, "$1…")); }
+  function help() {
+    const text = make("textarea", { placeholder: "Scrie ce nu merge sau ce idee ai", maxLength: 1500 }), contact = make("input", { placeholder: "Discord sau email, dacă vrei răspuns", maxLength: 100, autocomplete: "off", style: "display:block;width:100%;height:48px;margin:10px 0;padding:0 16px;border:0;border-radius:24px;background:var(--soft);color:inherit;font:inherit;font-size:16px;box-sizing:border-box" }), said = make("p", { className: "sync", role: "alert" });
+    text.setAttribute("aria-label", "Mesajul tău"); contact.setAttribute("aria-label", "Unde îți răspundem (opțional)");
+    const go = make("button", { className: "main", textContent: "Trimite", onclick: async () => {
+      if (text.value.trim().length < 5) { said.textContent = "Scrie câteva cuvinte."; text.focus(); return; } if (Date.now() - helpAt < 30000) { said.textContent = "Ai trimis deja un mesaj. Așteaptă puțin."; return; }
+      go.disabled = true; said.textContent = "Trimit…"; const ok = await report("suport", text.value.trim(), contact.value.trim()); go.disabled = false; if (!ok) { said.textContent = "Mesajul nu a plecat. Verifică internetul și încearcă din nou."; return; } helpAt = Date.now(); $("keysSheet").close(); toast("Mesaj trimis. Mulțumim!"); } });
+    const faq = (q, a) => make("details", {}, make("summary", { textContent: q, style: "padding:10px 0;font-weight:600;cursor:pointer" }), make("p", { className: "sync", textContent: a }));
+    $("keysTitle").textContent = "Ajutor și suport"; $("keysBody").replaceChildren(
+      faq("Muzica se oprește când blochez telefonul", "YouTube nu lasă muzica să meargă pe un site cu ecranul blocat. Folosește „Ecran negru” din player sau „Deschide în Spotify”."), faq("Google spune că aplicația nu e verificată", "La conectarea cu YouTube apasă Avansat, apoi Accesează Velvet Music. Site-ul poate doar să citească playlisturile."),
+      faq("Căutarea nu mai merge", "Căutările gratuite sunt împărțite de toți și se pot termina. Revin a doua zi. Playlisturile și topurile merg în continuare."), faq("Pagina PC nu se conectează", "Pe PC trebuie să fie pornit programul Velvet, iar telefonul să fie pe același Wi-Fi."),
+      make("h3", { textContent: "Scrie-ne" }), text, contact, make("p", { className: "sync", textContent: "Trimitem mesajul, contactul dacă îl scrii, tipul telefonului și browserul. Nu scrie parole." }), make("div", { className: "actions" }, go), said);
     if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
   }
   /** Dupa ce pagina e gata. */
@@ -1195,7 +1223,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
