@@ -856,7 +856,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798386368"; let looked = 0;
+  const MADE = "1798387709"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -965,10 +965,10 @@ const away = (() => {
 
   // --- Pagina PC: merge doar acasa ---
   function pc() {
-    if ($("viewPc").hidden) return; const open = part => { location.href = data.home + "#pc" + (part ? "-" + part : ""); };
-    $("viewPc").replaceChildren(make("h2", { textContent: "PC" }), make("p", { className: "hint", textContent: data.home ? "Merge pe internetul de acasă, cu PC-ul pornit. Atinge ce vrei și se deschide în Velvet." : "Ca să meargă, adu întâi legătura cu PC-ul: acasă, deschide Velvet pe telefon, Playlist-uri → „Ia muzica cu tine”." }),
-      ...(data.home ? [make("div", { className: "actions" }, make("button", { className: "main", textContent: "Deschide Velvet de acasă", onclick: () => open("") }))] : []),
-      ...Object.entries(PARTS).map(([part, name]) => make("button", { className: "choice", disabled: !data.home, onclick: () => open(part) }, icon(MONITOR), make("span", {}, name, make("small", { textContent: data.home ? "Se deschide în Velvet" : "Doar acasă" })))));
+    if ($("viewPc").hidden) return; const open = part => { location.href = (data.home || "http://velvet.local:8765/") + "#pc" + (part ? "-" + part : ""); };
+    $("viewPc").replaceChildren(make("h2", { textContent: "PC" }), make("p", { className: "hint", textContent: "Merge pe internetul de acasă, cu PC-ul pornit. Atinge ce vrei și se deschide în Velvet." }),
+      make("div", { className: "actions" }, make("button", { className: "main", textContent: "Deschide Velvet de acasă", onclick: () => open("") })),
+      ...Object.entries(PARTS).map(([part, name]) => make("button", { className: "choice", onclick: () => open(part) }, icon(MONITOR), make("span", {}, name, make("small", { textContent: "Se deschide în Velvet" })))));
   }
 
   /** Dupa ce pagina e gata. */
