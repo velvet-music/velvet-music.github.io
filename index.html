@@ -252,7 +252,7 @@
   #deskTime { text-align:center; transition:transform 3s; }
   #clock { font-size:min(27vw,17vh,190px); line-height:1; font-weight:800; letter-spacing:-.04em; color:var(--green); font-variant-numeric:tabular-nums; }
   #date { color:var(--dim); font-size:18px; margin-top:4px; }
-  #date::first-letter { text-transform:uppercase; }
+  #deskSky { color:var(--dim); font-size:16px; min-height:1.3em; } #date::first-letter { text-transform:uppercase; }
   #deskNext { color:var(--dim); font-size:15px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:1.35em; }
   #deskNext.say { color:var(--green); font-weight:600; }
   #deskArtBox { width:100%; height:100%; min-height:0; container-type:size; display:grid; place-items:center; }
@@ -432,6 +432,7 @@
 <div id="offline" role="status" hidden>PC-ul nu răspunde. Reîncerc…</div>
 <audio id="hum"></audio>
 <audio id="live" preload="none"></audio>
+<input id="soundPick" type="file" accept="audio/*,video/*" tabindex="-1" aria-hidden="true" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none">
 <input id="filePick" type="file" multiple tabindex="-1" aria-hidden="true" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none">
 <video id="awake" playsinline preload="none" aria-hidden="true" style="position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none"></video>
 <div class="brand"><span id="brandName">Velvet Music</span><img id="brandLogo" src="logo.png" alt=""><button id="uiOpen" aria-label="Personalizează aspectul"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c.900 0 1.500-.700 1.500-1.500 0-.400-.200-.700-.400-1-.200-.300-.400-.600-.400-1 0-.800.700-1.500 1.500-1.500H16a5 5 0 0 0 5-5c0-4.400-4-8-9-8zm-5.500 9a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3-4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm5 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3 4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z"/></svg></button><button id="deskOpen" aria-label="Mod birou"><svg viewBox="0 0 24 24"><path d="M2 5h20v12H2zm2 2v8h16V7zm3 12h10v2H7zM11 8.500h1.500V11.500h2.500V13H11z"/></svg></button></div>
@@ -501,7 +502,7 @@
 <div id="toast" role="status" hidden></div>
 <section id="desk" aria-label="Mod birou" hidden>
   <button id="deskClose" aria-label="Închide modul birou"><svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12l5.600 5.600-1.400 1.400-5.600-5.600L6.400 19 5 17.600 10.600 12 5 6.400z"/></svg></button>
-  <div id="deskTime"><div id="clock"></div><div id="date"></div></div>
+  <div id="deskTime"><div id="clock"></div><div id="date"></div><div id="deskSky"></div></div>
   <div id="deskNext"></div>
   <div id="deskArtBox"><img id="deskArt" alt=""></div>
   <div id="deskText"><b id="deskTitle"></b><span id="deskArtist"></span><button id="deskSeek" aria-label="Sari la un moment din piesă"><span id="deskBar"><i></i></span></button><div id="deskTimes"><span id="deskAt"></span><span id="deskTotal"></span></div></div>
@@ -864,11 +865,41 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798389502"; let looked = 0;
+  const MADE = "1798389892"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
   }
+  // --- Un playlist trimis unui prieten: linkul spune doar ce piese sunt, dupa #, deci nu trece pe la niciun server ---
+  async function share(list) {
+    toast("Pregătesc linkul…", 15000); const real = list.songs.filter(s => goodId(s.id) && !files.has(s.id)); if (!real.length) { toast("Playlistul nu are piese care se pot trimite."); return; }
+    let hash = ""; if (/^(PL|OLAK5uy_)/.test(list.id)) try { if ((await google("playlists", { part: "id", id: list.id })).items?.length) hash = "#l=" + list.id; } catch { /* il trimitem piesa cu piesa */ }
+    const cut = !hash && real.length > 200; if (!hash) hash = "#p=" + encodeURIComponent(list.name.slice(0, 60)) + "." + real.slice(0, 200).map(s => s.id).join("");
+    const link = here() + hash, text = `Ascultă „${list.name}” pe ${brand.name || BRAND}`; $("toast").hidden = true;
+    // Pregatirea poate dura peste timpul in care iPhone-ul leaga trimiterea de atingere, asa ca o cerem din nou.
+    const send = make("button", { className: "main", textContent: "Trimite", onclick: async () => { try { await navigator.share({ title: list.name, text, url: link }); $("keysSheet").close(); } catch (e) { if (e.name !== "AbortError") copy(); } } });
+    const copy = async () => { try { await navigator.clipboard.writeText(link); toast("Link copiat"); $("keysSheet").close(); } catch { prompt("Copiază linkul:", link); } };
+    $("keysTitle").textContent = "Trimite playlistul"; $("keysBody").replaceChildren(make("p", { textContent: `Cine deschide linkul vede „${list.name}” și îl poate adăuga la el.${cut ? " Sunt prea multe piese pentru un link, așa că trimit primele 200." : ""}` }), make("div", { className: "actions" }, ...(navigator.share ? [send] : []), make("button", { textContent: "Copiază linkul", onclick: copy }))); $("keysSheet").showModal();
+  }
+  async function shared() {
+    const m = location.hash.match(/^#(l|p)=(.+)$/); if (!m) return; history.replaceState(null, "", location.pathname); toast("Deschid playlistul primit…", 20000);
+    try {
+      let name = "Playlist primit", songs, id = null;
+      if (m[1] === "l") { if (!listId(m[2])) throw 0; id = m[2]; const [got, d] = await Promise.all([listSongs(id), google("playlists", { part: "snippet", id })]); songs = got; name = text(d.items?.[0]?.snippet?.title.replace(/^Album - /, "") || name, 60); }
+      else {
+        const at = m[2].lastIndexOf("."), ids = [...new Set(m[2].slice(at + 1).match(/[\w-]{11}/g) ?? [])].slice(0, 200), parts = []; if (at > 0) name = text(decodeURIComponent(m[2].slice(0, at)), 60);
+        for (let i = 0; i < ids.length; i += 50) parts.push(google("videos", { part: "snippet", id: ids.slice(i, i + 50).join(","), maxResults: "50" })); const by = new Map((await Promise.all(parts)).flatMap(d => d.items ?? []).map(x => [x.id, found(x.id, x.snippet)])); songs = ids.map(x => by.get(x)).filter(Boolean);
+      }
+      if (!songs.length) throw 0; $("toast").hidden = true;
+      const add = () => {
+        $("keysSheet").close(); if (id) { mine.linked = [...mine.linked.filter(x => x.id !== id), mine.linked.find(x => x.id === id) ?? { id, name, songs: slim(songs), at: Date.now() }]; } else mine.lists.push({ id: "tel" + Date.now(), name, songs });
+        if (!(id ? saveLinked() : save())) { toast("Telefonul nu are loc pentru playlist."); return; } learn({ songs: slim(songs) }); toast("Adăugat: " + name); go("Lists");
+      };
+      $("keysTitle").textContent = name; $("keysBody").replaceChildren(make("p", { textContent: `Ai primit un playlist cu ${count(songs.length)}.` }), ...songs.slice(0, 5).map(s => row(s.id, s.title, s.artist, () => { $("keysSheet").close(); started(Promise.resolve(done(start(songs, songs.indexOf(s))))); })),
+        make("div", { className: "actions" }, make("button", { className: "main", textContent: "Adaugă la mine", onclick: add }), make("button", { textContent: "Redă", onclick: () => { $("keysSheet").close(); started(Promise.resolve(done(start(songs)))); } }))); $("keysSheet").showModal();
+    } catch { toast("Playlistul nu mai există sau linkul nu e întreg."); }
+  }
+  addEventListener("hashchange", shared);
   function askKey(q) {
     $("keysTitle").textContent = "Căutarea pe YouTube"; const input = make("input", { id: "ytKey", type: "password", placeholder: "Cheia YouTube", autocomplete: "off" }); input.setAttribute("aria-label", "Cheia YouTube");
     $("keysBody").replaceChildren(make("p", { textContent: "Vine singură din Velvet, când atingi acasă „Ia muzica cu tine”. O poți lipi și aici, o singură dată." }), make("form", { onsubmit: e => {
@@ -1051,7 +1082,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecran aprins in modul birou, si cautare cu vocea unde browserul o are ---
   let lamp = null, lampOn = false;
@@ -1064,7 +1095,7 @@ const away = (() => {
   }
   const thumb = id => id === "cont" ? acc?.photo : files.has(id) ? files.get(id).cover : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
   const section = rows => [make("h3", { textContent: "Fișierele mele" }), make("p", { className: "sync", textContent: "Piese pe care le ai în telefon. Cântă fără videoclip, fără reclame și fără internet." }), ...rows, make("div", { className: "actions" }, make("button", { textContent: "Adaugă piese din telefon", onclick: () => $("musicPick").click() }))];
-  return { account, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
+  return { account, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
 })();
 </script>
 <script>
@@ -1101,7 +1132,7 @@ async function act(c) {
 
 // --- Aspect: ales pe telefon, pastrat pe PC ---
 const TABS = { Home: "Acasă", Player: "Acum", Search: "Caută", Lists: "Playlist-uri", Pc: "PC" };
-const PARTS = { scenes: "Scene", server: "Server FiveM", health: "Monitor PC", net: "Internet", care: "Programe și discuri", sessions: "Performanță în jocuri", mixer: "Mixerul din Windows", sound: "Egalizator", party: "Petrecere", film: "Filmare", tools: "Ecran și fișiere", voice: "Voce", launch: "Pornește", output: "Sunetul iese prin", power: "Calculator" };
+const PARTS = { scenes: "Scene", server: "Server FiveM", health: "Monitor PC", net: "Internet", care: "Programe și discuri", sessions: "Performanță în jocuri", mixer: "Mixerul din Windows", sound: "Egalizator", party: "Petrecere", film: "Filmare", sounds: "Panou de sunete", tools: "Ecran și fișiere", voice: "Voce", launch: "Pornește", output: "Sunetul iese prin", power: "Calculator" };
 const CHIPS = { queueOpen: "Urmează", like: "Apreciere", keep: "Salvează în playlist", shareOpen: "Trimite piesa" };
 const COLORS = { "#2fe57f": "Verde", "#38bdf8": "Albastru", "#a78bfa": "Mov", "#f472b6": "Roz", "#ff6b5a": "Roșu", "#fb923c": "Portocaliu", "#facc15": "Auriu", "#e5e7eb": "Argintiu" };
 // --- Tematici: "auto" urmareste calendarul telefonului ---
@@ -1561,7 +1592,7 @@ function go(name) {
     if (shown.includes(name)) move(document.querySelector("nav .on svg"), [{ transform: "none" }, { transform: "translateY(-5px) scale(1.15)" }, { transform: "none" }], 380);
   }
   if (name !== "Player") enter(name === "Search" ? $("results") : $("view" + name));
-  if (name === "Home") loadHome();
+  if (name === "Home") { loadHome(); loadWeather(); }
   if (name === "Lists") loadLists();
   if (name === "Search" && !$("query").value.trim()) showHistory();
   if (name === "Pc") away.pc();
@@ -2052,6 +2083,26 @@ async function editScene(scene, pc) {
   $("sceneSheet").showModal();
 }
 $("sceneSheet").onclick = e => { if (e.target === $("sceneSheet")) $("sceneSheet").close(); };
+
+// --- Panoul de sunete: se apasa pe telefon, se aude pe PC ---
+const soundBox = make("div"); let soundAt = 0;
+async function loadSounds(fresh) {
+  if (!fresh && Date.now() - soundAt < 60000) return; soundAt = Date.now();
+  const r = await fetch(url("/api/pc/sounds"), { signal: AbortSignal.timeout(8000) }).catch(() => null); if (!r?.ok) { soundAt = 0; return; } const list = await r.json(), mine = list.filter(s => s.own);
+  soundBox.replaceChildren(make("div", { className: "tags" }, ...list.map(s => make("button", { textContent: s.name, onclick: async e => {
+    const b = e.currentTarget; move(b, [{ transform: "scale(.92)" }, { transform: "none" }], 200); await api("POST", "/api/pc/sounds/play", { query: { id: s.id }, error: "PC-ul nu a putut reda sunetul." }); } }))),
+    make("div", { className: "actions" }, make("button", { textContent: "Oprește sunetul", onclick: () => api("POST", "/api/pc/sounds/stop") }), make("button", { textContent: "Adaugă sunet", onclick: () => { $("soundPick").value = ""; $("soundPick").click(); } })),
+    ...(mine.length ? [make("div", { className: "actions" }, make("button", { textContent: "Șterge un sunet", onclick: () => dropSound(mine) }))] : []),
+    make("p", { className: "sync", textContent: "Se aud în boxele sau căștile PC-ului. Poți adăuga ale tale, din telefon: primele 20 de secunde." }));
+}
+function dropSound(mine) {
+  $("keysTitle").textContent = "Șterge un sunet"; $("keysBody").replaceChildren(...mine.map(s => sureButton("choice", MINUS, s.name, async () => { if (await api("DELETE", "/api/pc/sounds", { query: { id: s.id } })) { $("keysSheet").close(); toast("Sunet șters"); loadSounds(true); } }))); $("keysSheet").showModal();
+}
+$("soundPick").onchange = async () => {
+  const f = $("soundPick").files[0]; if (!f) return; if (f.size > 30 << 20) { toast("Fișierul e prea mare. Alege unul sub 30 MB."); return; } toast("Trimit sunetul pe PC…", 40000);
+  const r = await fetch(url("/api/pc/sounds", { name: f.name }), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f, signal: AbortSignal.timeout(90000) }).catch(() => null);
+  toast(r?.ok ? "Sunet adăugat: " + (await r.json()).name : r?.status === 415 ? "Fișierul ăsta nu are sunet pe care să-l pot citi." : "Sunetul nu a ajuns pe PC. Încearcă din nou."); if (r?.ok) loadSounds(true);
+};
 
 // --- Poze si fisiere spre PC ---
 const MONITOR = "M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6z", UPLOAD = "M11 16V7.800L7.400 11.400 6 10l6-6 6 6-1.400 1.400L13 7.800V16zM4 18h16v2H4z";
@@ -2806,6 +2857,7 @@ function showPc(pc) {
   parts.care = [make("h3", { textContent: "Programe și discuri" }), make("button", { className: "choice", onclick: openTasks }, icon(LAYERS), make("span", {}, "Programe pornite", make("small", { textContent: "Vezi ce ține memoria și închide de aici" }))),
     make("button", { className: "choice", onclick: tuneWindows }, icon(BOLT), make("span", {}, "Optimizează Windows", make("small", { textContent: "Verifică setările pentru jocuri și curăță resturile" }))), diskBox];
   parts.film = [make("h3", { textContent: "Filmare" }), filmBox];
+  parts.sounds = [make("h3", { textContent: "Panou de sunete" }), soundBox]; loadSounds();
   parts.tools = [make("h3", { textContent: "Ecran și fișiere" }),
     make("button", { className: "choice", onclick: () => openScreen(pc.screens) }, icon(MONITOR), make("span", {}, "Vezi ecranul PC-ului", make("small", { textContent: "Ce e acum pe monitor" }))),
     make("button", { className: "choice", onclick: pickFiles }, icon(UPLOAD), make("span", {}, "Trimite poze și fișiere pe PC", make("small", { textContent: "Ajung în " + INBOX }))),
@@ -2988,7 +3040,7 @@ function showLists() {
   page.replaceChildren(back, make("h2", { textContent: list.name }),
     ...(songs.length || account ? [make("div", { className: "actions" },
       make("button", { className: "main", textContent: "Redă", onclick: () => play(own ? { from: 0 } : {}) }),
-      make("button", { textContent: "Amestecă", onclick: () => play({ shuffle: true }) }))]
+      make("button", { textContent: "Amestecă", onclick: () => play({ shuffle: true }) }), ...(list.id === "fisiere" ? [] : [make("button", { textContent: "Trimite", onclick: () => away.share(list) })]))]
       : [make("p", { className: "hint", textContent: "Playlist gol. Caută o melodie și apasă + ca s-o adaugi." })]),
     ...songs.map((s, i) => row(s.id, s.title, details(s), () => play(own ? { from: i } : { song: s.id }), made?.id === "fisiere" ? [{ icon: PLUS, label: "Adaugă în coadă sau în playlist", run: () => openSheet(s) }, { icon: MINUS, label: "Șterge din site", run: async () => { if (confirm(`Scoți „${s.title}” din site? Fișierul original rămâne unde era.`) && await api("DELETE", `/api/files/${s.id}`)) loadLists(); } }] : account || made
       ? { icon: PLUS, label: "Adaugă în playlist", run: () => openSheet(s) } : [{ icon: PLUS, label: "Adaugă în coadă sau în playlist", run: () => openSheet(s) }, { icon: MINUS, label: "Scoate din playlist", run: async () => {
@@ -3106,6 +3158,35 @@ async function loadDaily() {
   } catch { dailyAt = 0; }
 }
 // --- Descopera: piese noi dupa ce asculti, alta lista in fiecare zi ---
+// --- Vremea: orasul ales sta in browser; prognoza vine de la Open-Meteo, fara cont si fara locatia telefonului ---
+const weatherBox = make("div"); let sky = null, skyAt = 0, town = null; try { town = JSON.parse(localStorage.getItem("oras")); } catch { /* neales */ }
+const SKY = [[0, "Senin", "☀️"], [2, "Parțial înnorat", "⛅"], [3, "Înnorat", "☁️"], [48, "Ceață", "🌫️"], [57, "Burniță", "🌦️"], [67, "Ploaie", "🌧️"], [77, "Ninsoare", "🌨️"], [82, "Averse", "🌧️"], [86, "Averse de ninsoare", "🌨️"], [99, "Furtună", "⛈️"]];
+const degrees = v => Math.round(v) + "°";
+function showWeather() {
+  const [, name, face] = sky ? SKY.find(([to]) => sky.code <= to) ?? SKY[2] : [], mark = sky && sky.code < 2 && !sky.day ? "🌙" : face;
+  weatherBox.replaceChildren(make("button", { className: "choice", onclick: pickTown }, make("b", { textContent: town ? mark ?? "…" : "⛅", style: "font-size:26px;line-height:1" }), make("span", {},
+    !town ? "Vremea" : sky ? `${degrees(sky.now)} în ${town.name}` : town.name, make("small", { textContent: !town ? "Alege orașul tău" : sky ? `${name}, se simte ca ${degrees(sky.feels)}. Azi ${degrees(sky.low)} … ${degrees(sky.high)}${sky.rain >= 20 ? `, ploaie sau ninsoare ${sky.rain}%` : ""}` : "Aflu vremea…" }))));
+  $("deskSky").textContent = town && sky ? `${mark} ${degrees(sky.now)} ${town.name}` : "";
+}
+async function loadWeather(fresh) {
+  if (!town || !fresh && Date.now() - skyAt < 1800000) return; skyAt = Date.now(); const asked = town;
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({ latitude: town.lat, longitude: town.lon, current: "temperature_2m,apparent_temperature,weather_code,is_day", daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max", timezone: "auto", forecast_days: 1 }), { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10000) }), d = await r.json();
+    if (!r.ok || asked !== town) throw 0; sky = { now: d.current.temperature_2m, feels: d.current.apparent_temperature, code: d.current.weather_code, day: d.current.is_day, high: d.daily.temperature_2m_max[0], low: d.daily.temperature_2m_min[0], rain: d.daily.precipitation_probability_max[0] ?? 0 };
+  } catch { skyAt = Date.now() - 1500000; if (sky) return; } // mai incearca peste cinci minute
+  showWeather();
+}
+function pickTown() {
+  const input = make("input", { placeholder: "Orașul tău", autocomplete: "off", maxLength: 60, enterKeyHint: "search" }), found = make("div"); input.setAttribute("aria-label", "Orașul tău");
+  const set = t => { town = t; sky = null; if (t) localStorage.setItem("oras", JSON.stringify(t)); else localStorage.removeItem("oras"); $("keysSheet").close(); showWeather(); loadWeather(true); };
+  $("keysTitle").textContent = "Vremea"; $("keysBody").replaceChildren(make("form", { noValidate: true, onsubmit: async e => {
+    e.preventDefault(); const name = input.value.trim(); if (name.length < 2) return; input.blur(); found.replaceChildren(make("p", { className: "sync", textContent: "Caut…" }));
+    const d = await fetch("https://geocoding-api.open-meteo.com/v1/search?" + new URLSearchParams({ name, count: 6, language: "ro" }), { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10000) }).then(r => r.json()).catch(() => null);
+    found.replaceChildren(...(d?.results?.length ? d.results.map(x => make("button", { className: "choice", onclick: () => set({ name: x.name, lat: x.latitude, lon: x.longitude }) }, make("span", {}, x.name, make("small", { textContent: [x.admin1, x.country].filter(Boolean).join(", ") })))) : [make("p", { className: "sync", textContent: d ? "Nu am găsit orașul. Verifică numele." : "Nu am ajuns la serviciul de vreme. Verifică internetul." })]));
+  } }, input, make("button", { textContent: "Caută" })), found, ...(town ? [make("div", { className: "actions" }, make("button", { textContent: "Scoate vremea", onclick: () => set(null) }))] : []));
+  $("keysSheet").showModal(); input.focus();
+}
+
 const discoverBox = make("div"); let discoverShown = "", discoverAt = 0;
 function showDiscover(text) {
   if (text === discoverShown) return; discoverShown = text;
@@ -3159,8 +3240,9 @@ function showHome(h) {
   if (h.artists.length) parts.push(head("Artiști de top"), make("div", { className: "shelf artists" }, ...h.artists.map(a =>
     card(a, () => { $("query").value = a.title; go("Search"); $("searchForm").requestSubmit(); }))));
   if (h.charts.length) parts.push(head("Topuri România"), cards(h.charts));
-  $("viewHome").replaceChildren(...parts);
+  $("viewHome").replaceChildren(weatherBox, ...parts);
 }
+showWeather(); loadWeather(); setInterval(() => { if (!document.hidden) loadWeather(); }, 60000);
 // Site-ul „Velvet oriunde” deschide direct o sectiune: #pc sau #pc-mixer.
 const pcLink = location.hash.match(/^#pc(?:-(\w+))?$/); let pcPart = PARTS[pcLink?.[1]];
 if (pcLink) history.replaceState(null, "", location.pathname + location.search);
