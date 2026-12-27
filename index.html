@@ -867,7 +867,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798395443"; let looked = 0;
+  const MADE = "1798395889"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1085,12 +1085,34 @@ const away = (() => {
   addEventListener("error", e => slip(e.message || "nu s-a incarcat: " + (e.target?.src || e.target?.href || "?").split("?")[0]), true); addEventListener("unhandledrejection", e => slip(e.reason?.message ?? e.reason)); addEventListener("securitypolicyviolation", e => slip("blocat: " + e.violatedDirective + " " + e.blockedURI));
   async function devCheck() {
     const given = location.hash.match(/^#dev=([0-9a-f]{32})$/)?.[1]; if (given) history.replaceState(null, "", location.pathname);
-    const secret = given ?? read(DEVNAME, ""); if (!secret || !DEVMARK) return;
+    const secret = given ?? read(DEVNAME, ""); if (secret === "logat") { devOn = true; return; } if (!secret || !DEVMARK) return;
     const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("velvet-dev:" + secret)))].map(x => x.toString(16).padStart(2, "0")).join("");
     devOn = sum === DEVMARK; if (!devOn) { if (given) toast("Linkul de developer nu e bun."); else localStorage.removeItem(DEVNAME); return; }
     if (given) { keep(DEVNAME, given); toast("Modul developer e pornit"); devPanel(); }
   }
-  const devGroup = () => devOn ? [make("div", { className: "group" }, make("h3", { textContent: "Developer" }), make("div", { className: "actions" }, make("button", { textContent: "Deschide panoul", onclick: () => { $("uiSheet").close(); devPanel(); } })))] : [];
+  // --- Logarea de developer. Site-ul nu are server, deci e doar o usa ascunsa, nu un seif: panoul nu contine nimic secret.
+  // Aici stau numai 16 biti din amprenta (sare:repetari:inceput), prea putin ca cineva sa poata afla sau confirma parola din pagina. ---
+  const DEVLOGIN = "04bde432ab96b12817dd1952d65ac103:1000000:94da"; let devMiss = 0, devWait = 0;
+  async function devMatch(mail, pass) {
+    const [salt, times, start] = DEVLOGIN.split(":"); if (!start) return false;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(mail.trim().toLowerCase() + "\n" + pass), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: Uint8Array.from(salt.match(/../g), x => parseInt(x, 16)), iterations: +times }, key, 256));
+    return [bits[0], bits[1]].map(x => x.toString(16).padStart(2, "0")).join("") === start;
+  }
+  function devLogin() {
+    const field = (label, props) => { const i = make("input", { ...props, required: true, style: "display:block;width:100%;height:48px;margin:6px 0 14px;padding:0 16px;border:0;border-radius:24px;background:var(--soft);color:inherit;font:inherit;font-size:16px;box-sizing:border-box" }); return [make("label", {}, label, i), i]; };
+    const [a, mail] = field("Email", { type: "email", name: "username", autocomplete: "username", inputMode: "email" }), [b, pass] = field("Parolă", { type: "password", name: "password", autocomplete: "current-password" });
+    const stay = make("input", { type: "checkbox", checked: true, style: "flex:none;width:22px;height:22px;min-height:0;margin:0;padding:0;appearance:auto;-webkit-appearance:checkbox;accent-color:var(--green)" }), go = make("button", { className: "main", type: "submit", textContent: "Intră" }), said = make("p", { className: "sync", role: "alert" });
+    const form = make("form", { noValidate: true, style: "display:block", onsubmit: async e => {
+      e.preventDefault(); if (go.disabled) return; if (!mail.value || !pass.value) { said.textContent = "Scrie emailul și parola."; return; }
+      if (Date.now() < devWait) { said.textContent = "Prea multe încercări. Așteaptă puțin."; return; }
+      go.disabled = true; said.textContent = "Verific…"; const good = await devMatch(mail.value, pass.value).catch(() => false); go.disabled = false;
+      if (!good) { if (++devMiss % 5 === 0) devWait = Date.now() + 30000; said.textContent = "Emailul sau parola nu e bună."; pass.value = ""; pass.focus(); return; }
+      devMiss = 0; devOn = true; if (stay.checked) keep(DEVNAME, "logat"); pass.value = ""; toast("Bine ai venit!"); devPanel();
+    } }, a, b, make("label", { style: "display:flex;align-items:center;gap:10px;margin:0 0 16px" }, stay, "Ține-mă logat"), make("div", { className: "actions" }, go), said);
+    $("keysTitle").textContent = "Logare developer"; $("keysBody").replaceChildren(form); if (!$("keysSheet").open) $("keysSheet").showModal(); mail.focus();
+  }
+  const devGroup = () => devOn ? [make("div", { className: "group" }, make("h3", { textContent: "Developer" }), make("div", { className: "actions" }, make("button", { textContent: "Deschide panoul", onclick: () => { $("uiSheet").close(); devPanel(); } })))] : [make("div", { className: "actions" }, make("button", { textContent: "Logare developer", onclick: () => { $("uiSheet").close(); devLogin(); } }))];
   function devFacts() {
     const size = k => Math.round((localStorage.getItem(k)?.length ?? 0) / 1024), total = Object.keys(localStorage).reduce((n, k) => n + size(k), 0);
     return [["Versiune", +MADE ? new Date(MADE * 1000).toLocaleString("ro", { dateStyle: "medium", timeStyle: "short" }) : "?"], ["Player YouTube", !frame ? "nepornit" : (ready ? "gata" : "se încarcă") + ", stare " + state], ["Se aude", label()], ["Ecran ținut pornit", !navigator.wakeLock ? "browserul nu știe" : lamp && !lamp.released ? "da" : "nu"],
@@ -1113,7 +1135,7 @@ const away = (() => {
       make("h3", { textContent: "Erori" }), log, pair2(act("Copiază raportul", async () => { try { await navigator.clipboard.writeText([...devFacts().map(x => x.join(": ")), "", ...slips].join("\n")); toast("Raport copiat, fără chei"); } catch { toast("Browserul nu lasă copierea."); } })),
       make("h3", { textContent: "Unelte" }), pair2(act("Reîncarcă site-ul", () => location.reload()), act("Golește căutările", () => { localStorage.removeItem(FOUND); localStorage.removeItem(TOPS); toast("Căutările și topurile salvate au fost golite"); devPanel(); })), pair2(act("Vezi limita căutării", () => { $("keysSheet").close(); askKey("", true); }), act("Vezi ecranul negru", () => { $("keysSheet").close(); nightOn(); })),
       make("h3", { textContent: "Administrare" }), pair2(link("Căutări folosite azi", "https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas"), link("Conectări Google", "https://console.cloud.google.com/auth/audience")), pair2(link("GitHub", "https://github.com/velvet-music/velvet-music.github.io"), link("Descărcări Velvet", "https://github.com/velvet-music/velvet-music.github.io/releases")),
-      sureButton("danger", "", "Ieși din modul developer", () => { localStorage.removeItem(DEVNAME); devOn = false; $("keysSheet").close(); toast("Modul developer e oprit aici"); }));
+      sureButton("danger", "", "Deloghează-te", () => { localStorage.removeItem(DEVNAME); devOn = false; $("keysSheet").close(); toast("Te-ai delogat"); }));
     if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
   }
   /** Dupa ce pagina e gata. */
