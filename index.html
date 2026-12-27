@@ -131,6 +131,7 @@
   dialog { width:100%; max-width:600px; max-height:75dvh; margin:auto auto 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); border:0; border-radius:18px 18px 0 0; background:var(--sheet); color:var(--fg); overflow-y:auto; }
   dialog::backdrop { background:#000a; }
   #lyricsSheet { position:fixed; max-height:46dvh; height:46dvh; } #lyricsSheet::backdrop { background:none; } /* videoclipul ramane la vedere */
+  #lyricsSheet .find { display:inline-flex; align-items:center; height:44px; padding:0 18px; margin-bottom:12px; border-radius:22px; background:var(--soft); color:inherit; text-decoration:none; font-weight:600; }
   .line { display:block; width:100%; padding:9px 0; border:0; background:none; color:inherit; font:inherit; font-size:20px; font-weight:700; line-height:1.3; text-align:left; opacity:.45; cursor:pointer; } .line.on { opacity:1; color:var(--green); } .words { white-space:pre-line; font-size:17px; line-height:1.6; }
   dialog p, dialog li { margin-bottom:10px; } dialog ol { padding-left:22px; margin-bottom:8px; } dialog h3 { font-size:16px; margin:14px 0 8px; }
   a.button { display:block; padding:14px; margin-bottom:12px; border-radius:24px; background:var(--green); color:var(--ink); font-weight:600; text-align:center; text-decoration:none; }
@@ -884,7 +885,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798403028"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798403456"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1569,16 +1570,20 @@ function loadArt(key, settled) {
     lockArt = img.src; lockInfo(); showMini(); coverColor(img); if (settled) largeArt(key, 2); };
   img.src = src;
 }
+/** YouTube are coperta mare doar la unele piese; in lipsa trimite un patratel gri de 120 de pixeli. Atunci trecem la marimea urmatoare. */
+const ARTS = ["maxresdefault", "hq720", "sddefault", "hqdefault"];
+function smallerArt(img) { const i = ARTS.findIndex(a => img.src.includes("/" + a)); if (img.naturalWidth > 120 || i < 0 || i > 2) return false; img.src = img.src.replace(ARTS[i], ARTS[i + 1]); return true; }
+const bigArt = id => make("img", { alt: "", onload: e => smallerArt(e.target), onerror: e => smallerArt(e.target), src: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` });
 /** Miniatura din Windows are doar 120x120: o inlocuim cu coperta de 1080, cand PC-ul o gaseste. */
 function largeArt(key, tries) {
   const img = new Image();
   img.onload = async () => {
-    try { await img.decode(); } catch { return; }
+    if (smallerArt(img)) return; try { await img.decode(); } catch { return; }
     if (key !== artKey || img.naturalWidth < 200) return;
     $("art").src = lockArt = img.src; lockInfo(); showMini(); if ($("deskArt").getAttribute("src")) $("deskArt").src = lockArt;
   };
   // Imediat dupa schimbarea piesei, Windows poate avea inca miniatura veche.
-  img.onerror = () => { if (tries > 1) setTimeout(() => { if (key === artKey) largeArt(key, tries - 1); }, 4000); };
+  img.onerror = () => { if (smallerArt(img)) return; if (tries > 1) setTimeout(() => { if (key === artKey) largeArt(key, tries - 1); }, 4000); };
   img.crossOrigin = "anonymous"; img.src = away.art(true);
 }
 function clearArt() { $("art").hidden = true; }
@@ -3389,7 +3394,7 @@ async function playMood(id, name, button) {
 const dailyBox = make("div"); let dailyShown = "", dailyAt = 0;
 function showDaily(d) {
   const s = d.song, play = () => started(api("POST", "/api/play", { body: s }));
-  const hero = make("button", { className: "hero", onclick: play }, make("img", { src: `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg`, alt: "" }),
+  const hero = make("button", { className: "hero", onclick: play }, bigArt(s.id),
     make("div", { className: "text" }, make("small", { textContent: d.why ? `Pentru că asculți ${d.why}` : "Din tendințe" }), make("b", { textContent: s.title }), make("span", { textContent: s.artist })),
     make("div", { className: "go" }, icon(PLAY)));
   hero.setAttribute("aria-label", `Redă piesa zilei: ${s.title}, ${s.artist}`);
@@ -3444,6 +3449,8 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Coperte mai clare", "Copertele mari se iau la cea mai bună calitate pe care o are piesa.", ""],
+  ["2026-12-27", "Mai multe versuri", "Caut mai bine piesele cu mai mulți artiști. Dacă tot lipsesc versurile, le poți lipi tu și rămân salvate.", ""],
   ["2026-12-27", "Reparat: „Pe PC”", "Când alegi „Pe PC”, telefonul tace de tot. Alegerea rămâne și dacă se reîncarcă pagina.", "site"],
   ["2026-12-27", "Actualizări fără refresh", "Site-ul își ia singur versiunea nouă, când nu cântă muzica și nu scrii nimic. Rămâi pe aceeași pagină.", "site"],
   ["2026-12-27", "Răspunsuri pe loc", "Răspunsul de la suport apare singur, în câteva secunde, fără să reîncarci pagina.", "site"],
@@ -3488,21 +3495,43 @@ function songWords(song) {
   // Titlurile „Artist - Piesa” spun deja cine canta; numele canalului ar incurca doar cautarea.
   return (/\s[-–]\s/.test(bare) ? bare.replace(/\s[-–]\s/g, " ") : by + " " + bare).replace(/["„”]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
 }
+/** Aceeasi piesa scrisa mai simplu: fara emoji, ani, invitati si al doilea artist, care incurca baza de versuri. */
+function lyricQueries(song) {
+  const tidy = s => s.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, " ").replace(/\b(feat|ft|prod)\b\.?.*$/i, " ").replace(/[@#]/g, " ").replace(/\b(official|oficial|videoclip|video|audio|topic|live|remix|20\d\d)\b/gi, " ").replace(/\s+/g, " ").trim();
+  const [, left, right] = String(song.title ?? "").replace(/[\[(【|•].*$/, "").match(/^(.+?)\s*[-–]\s+(.+)$/) ?? [], by = left ?? String(song.artist ?? "").split(" • ")[0], first = by.split(/\s+(?:și|si|x|&|feat\.?|ft\.?)\s+|,/i)[0];
+  return [...new Set([songWords(song), tidy(first + " " + (right ?? String(song.title ?? "").replace(/[\[(【|•].*$/, "")))].filter(q => q.length > 2))];
+}
 async function findLyrics(song) {
-  const words = songWords(song), have = new Set(plain(words).split(" ")), r = await fetch("https://lrclib.net/api/search?" + new URLSearchParams({ q: words }), { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw new Error(r.status);
-  // Doar piese al caror titlu si artist se regasesc in ce canta acum; dintre ele, cea cu durata cea mai apropiata.
-  const fits = (await r.json()).filter(x => { const all = plain(x.trackName + " " + x.artistName).split(" ").filter(w => !/^(official|video|audio|feat|ft|lyrics?|remastered)$/.test(w)); return (x.syncedLyrics || x.plainLyrics) && all.filter(w => have.has(w)).length >= all.length * .7; });
-  const off = x => song.duration > 0 ? Math.abs(x.duration - song.duration) : 0, best = fits.sort((a, b) => off(a) + (a.syncedLyrics ? 0 : 15) - off(b) - (b.syncedLyrics ? 0 : 15))[0]; if (!best) return null;
+  const have = new Set(plain(song.title + " " + song.artist).split(" ")), off = x => song.duration > 0 ? Math.abs(x.duration - song.duration) : 0; let best = null;
+  for (const q of lyricQueries(song)) {
+    const r = await fetch("https://lrclib.net/api/search?" + new URLSearchParams({ q }), { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(r.status);
+    // Doar piese al caror titlu si artist se regasesc in ce canta acum; dintre ele, cea cu durata cea mai apropiata.
+    const fits = (await r.json()).filter(x => { const all = plain(x.trackName + " " + x.artistName).split(" ").filter(w => !/^(official|video|audio|feat|ft|lyrics?|remastered)$/.test(w)); return (x.syncedLyrics || x.plainLyrics) && all.filter(w => have.has(w)).length >= all.length * .7; });
+    best = fits.sort((a, b) => off(a) + (a.syncedLyrics ? 0 : 15) - off(b) - (b.syncedLyrics ? 0 : 15))[0]; if (best) break;
+  }
+  if (!best) return null;
   const timed = best.syncedLyrics && off(best) < 20 ? [...best.syncedLyrics.matchAll(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/gm)].map(m => ({ at: m[1] * 60 + +m[2], text: m[3].trim() || "♪" })) : [];
   return timed.length ? { timed } : { text: best.plainLyrics || best.syncedLyrics.replace(/^\[[^\]]*\]\s*/gm, "") };
+}
+// Versurile lipite de tine raman doar in browserul acesta.
+const lyricKey = song => plain(song.title + " " + song.artist).slice(0, 120), myLyrics = () => { try { return JSON.parse(localStorage.getItem("versuri")) ?? {}; } catch { return {}; } };
+function saveLyrics(song, text) {
+  const all = myLyrics(), key = lyricKey(song); delete all[key]; if (text) all[key] = text.slice(0, 8000);
+  try { localStorage.setItem("versuri", JSON.stringify(Object.fromEntries(Object.entries(all).slice(-150)))); return true; } catch { toast("Telefonul nu mai are loc pentru versuri."); return false; }
+}
+function ownLyrics(song) {
+  const text = make("textarea", { placeholder: "Lipește versurile aici", maxLength: 8000 }); text.setAttribute("aria-label", "Versurile piesei");
+  return [make("div", { className: "actions" }, make("a", { className: "find", target: "_blank", rel: "noopener noreferrer", href: "https://www.google.com/search?q=" + encodeURIComponent("versuri " + lyricQueries(song).at(-1)), textContent: "Caută pe Google" })), text,
+    make("div", { className: "actions" }, make("button", { className: "main", textContent: "Salvează", onclick: () => { if (!text.value.trim()) { text.focus(); return; } if (saveLyrics(song, text.value.trim())) { showLyrics(); toast("Versuri salvate"); } } }))];
 }
 async function showLyrics() {
   const song = track, key = song ? song.title + "|" + song.artist : ""; lyricsFor = key; lyricsLines = []; lyricsAt = -1; lyricsShift = 0; lyricsHeld = 0; lyricsSheet.scrollTop = 0;
   const say = (text, ...more) => lyricsBody.replaceChildren(make("h2", { textContent: "Versuri" }), make("p", { className: "sync", role: "status", textContent: text }), ...more);
   if (!song) { say("Pornește o piesă și îi caut versurile."); return; }
-  if (!lyricsSaved.has(key)) { say("Caut versurile…"); try { lyricsSaved.set(key, await findLyrics(song)); } catch { if (lyricsFor === key) say("Nu am putut lua versurile. Verifică internetul.", make("div", { className: "actions" }, make("button", { textContent: "Încearcă din nou", onclick: showLyrics }))); return; } if (lyricsFor !== key) return; }
-  const got = lyricsSaved.get(key); if (!got) { say("Nu am găsit versuri pentru piesa asta."); return; }
+  const mineNow = myLyrics()[lyricKey(song)];
+  if (mineNow) { lyricsBody.replaceChildren(make("h2", { textContent: "Versuri" }), make("p", { className: "words", textContent: mineNow }), make("div", { className: "actions" }, make("button", { textContent: "Șterge versurile puse de tine", onclick: () => { saveLyrics(song, ""); showLyrics(); } }))); return; }
+  if (!lyricsSaved.has(key)) { say("Caut versurile…"); try { lyricsSaved.set(key, await findLyrics(song)); } catch (e) { if (lyricsFor === key) say(e.message === "429" ? "Prea multe căutări într-un timp scurt. Încearcă peste un minut." : "Nu am putut lua versurile. Verifică internetul.", make("div", { className: "actions" }, make("button", { textContent: "Încearcă din nou", onclick: showLyrics }))); return; } if (lyricsFor !== key) return; }
+  const got = lyricsSaved.get(key); if (!got) { say("Baza gratuită nu are piesa asta. Caută versurile, copiază-le și lipește-le aici.", ...ownLyrics(song)); return; }
   const from = make("p", { className: "sync", textContent: "Versuri de la LRCLIB" });
   if (!got.timed) { lyricsBody.replaceChildren(make("h2", { textContent: "Versuri" }), make("p", { className: "words", textContent: got.text }), from); return; }
   const shift = by => () => { lyricsShift += by; lyricsHeld = 0; followLyrics(); toast(lyricsShift ? "Versuri mutate cu " + Math.abs(lyricsShift).toLocaleString("ro") + " s " + (lyricsShift > 0 ? "mai devreme" : "mai târziu") : "Versuri la loc"); };
@@ -3510,7 +3539,7 @@ async function showLyrics() {
   lyricsBody.replaceChildren(make("h2", { textContent: "Versuri" }), ...lyricsLines.map(l => l.el), make("div", { className: "actions" }, make("button", { textContent: "Mai devreme", onclick: shift(.5) }), make("button", { textContent: "Mai târziu", onclick: shift(-.5) })), from); followLyrics();
 }
 function followLyrics() {
-  if (!lyricsSheet.open || document.hidden) return; if ((track ? track.title + "|" + track.artist : "") !== lyricsFor) { showLyrics(); return; }
+  if (!lyricsSheet.open || document.hidden || lyricsBody.querySelector("textarea")?.value) return; if ((track ? track.title + "|" + track.artist : "") !== lyricsFor) { showLyrics(); return; }
   if (!lyricsLines.length || !track) return; const t = position() + lyricsShift + .2, i = lyricsLines.findLastIndex(l => l.at <= t);
   if (i !== lyricsAt) { lyricsLines[lyricsAt]?.el.classList.remove("on"); lyricsLines[i]?.el.classList.add("on"); lyricsAt = i; } else if (lyricsHeld !== -1 && !lyricsHeld) return;
   if (Date.now() < lyricsHeld) return; lyricsHeld = 0; const el = lyricsLines[Math.max(0, i)].el; lyricsSheet.scrollTo({ top: el.offsetTop - lyricsSheet.clientHeight * .35, behavior: ui.motion && !calm.matches ? "smooth" : "auto" });
@@ -3559,7 +3588,7 @@ function showHome(h) {
     make("div", { className: "tags" }, ...DJ.map(([id, name]) => make("button", { textContent: name, onclick: e => playMood(id, name, e.currentTarget) }))));
   if (first) {
     const hero = make("button", { className: "hero", onclick: () => play(first) },
-      make("img", { src: `https://i.ytimg.com/vi/${first.id}/hqdefault.jpg`, alt: "" }),
+      bigArt(first.id),
       make("div", { className: "text" }, make("small", { textContent: "Nr. 1 în tendințe" }), make("b", { textContent: first.title }), make("span", { textContent: first.artist })),
       make("div", { className: "go" }, icon(PLAY)));
     hero.setAttribute("aria-label", `Redă ${first.title}, ${first.artist}, numărul 1 în tendințe`);
