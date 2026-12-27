@@ -130,6 +130,8 @@
 
   dialog { width:100%; max-width:600px; max-height:75dvh; margin:auto auto 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); border:0; border-radius:18px 18px 0 0; background:var(--sheet); color:var(--fg); overflow-y:auto; }
   dialog::backdrop { background:#000a; }
+  #lyricsSheet { position:fixed; max-height:46dvh; height:46dvh; } #lyricsSheet::backdrop { background:none; } /* videoclipul ramane la vedere */
+  .line { display:block; width:100%; padding:9px 0; border:0; background:none; color:inherit; font:inherit; font-size:20px; font-weight:700; line-height:1.3; text-align:left; opacity:.45; cursor:pointer; } .line.on { opacity:1; color:var(--green); } .words { white-space:pre-line; font-size:17px; line-height:1.6; }
   dialog p, dialog li { margin-bottom:10px; } dialog ol { padding-left:22px; margin-bottom:8px; } dialog h3 { font-size:16px; margin:14px 0 8px; }
   a.button { display:block; padding:14px; margin-bottom:12px; border-radius:24px; background:var(--green); color:var(--ink); font-weight:600; text-align:center; text-decoration:none; }
   dialog h2 { font-size:18px; margin-bottom:12px; }
@@ -451,6 +453,7 @@
     <button id="queueOpen"><svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 4h12v2H3zm0 4h8v2H3zm11-1v8l6-4z"/></svg>Urmează</button>
     <button id="like" aria-label="Apreciază piesa" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path id="likeIcon"/></svg></button>
     <button id="keep" aria-label="Salvează piesa în playlist"><svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 4h12v2H3zm0 4h8v2H3zm14-1h2v4h4v2h-4v4h-2v-4h-4v-2h4z"/></svg></button>
+    <button id="words"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></svg>Versuri</button>
     <button id="shareOpen" aria-label="Trimite piesa unui prieten"><svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.100.900l-7-4.100a3 3 0 0 0 0-1.600l7-4.100A3 3 0 1 0 15 5l.100.800-7.100 4.100a3 3 0 1 0 0 4.200l7.100 4.100L15 19a3 3 0 1 0 3-3z"/></svg></button>
   </div>
   <div class="chips" id="phone">
@@ -727,6 +730,7 @@ const away = (() => {
   const volume = () => { sound.volume = mine.volume / 100; sound.muted = muted; ask("setVolume", mine.volume); ask(muted ? "mute" : "unMute"); };
   const remember = () => { if (queue[at]) { mine.session = { queue: queue.slice(Math.max(0, at - 5), at + 60), at: Math.min(5, at), time: Math.floor(timeNow()) }; save(); } };
   // O piesa se numara dupa 30 de secunde, ca pe PC.
+  addEventListener("load", () => $("listen").after($("words")));
   setInterval(() => {
     if (state !== 1) return; heard++; const s = queue[at];
     if (heard >= 30 && !entry && s) { mine.log.push(entry = { id: s.id, title: s.title, artist: s.artist, at: Date.now(), seconds: heard }); mine.log = mine.log.slice(-3000); }
@@ -868,7 +872,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798399951"; let looked = 0;
+  const MADE = "1798400574"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1252,11 +1256,7 @@ const away = (() => {
   function nightOn() { if (night.open) return; nightTap = 0; night.show(); document.body.classList.add("night"); weather.run?.(); place(); nightShow(); wake(); }
   // --- Spotify: deschide piesa cautata in aplicatia lor, unde muzica merge si cu ecranul blocat. Fara cont legat de site. ---
   const SPOTIFY = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.600 14.400a.62.62 0 0 1-.86.21c-2.350-1.440-5.300-1.760-8.790-.96a.62.62 0 1 1-.28-1.210c3.810-.87 7.080-.5 9.720 1.110.3.18.39.57.21.85zm1.220-2.730a.78.78 0 0 1-1.070.26c-2.690-1.650-6.790-2.130-9.970-1.170a.78.78 0 1 1-.45-1.490c3.640-1.100 8.150-.57 11.240 1.330.36.22.48.7.25 1.070zm.11-2.840C14.700 8.920 9.370 8.750 6.290 9.680a.93.93 0 1 1-.54-1.790c3.530-1.070 9.410-.86 13.120 1.340a.93.93 0 0 1-.94 1.600z";
-  function spotifyLink(song) {
-    const bare = String(song.title ?? "").replace(/[\[(【][^\])】]*[\])】]/g, x => /remix|cover|live|acoustic/i.test(x) && !/official|video|audio|lyric/i.test(x) ? " " + x.slice(1, -1) + " " : " ").replace(/\s[|•]\s.*$/, " ").replace(/\b(official (music )?(video|audio)|videoclip oficial|lyrics? video|visuali[sz]er|4k|hd)\b/gi, " "), by = String(song.artist ?? "").split(" • ")[0].replace(/VEVO$|\s*(Official|TV|Music)$/i, "");
-    // Titlurile „Artist - Piesa” spun deja cine canta; numele canalului ar incurca doar cautarea.
-    return "https://open.spotify.com/search/" + encodeURIComponent((/\s[-–]\s/.test(bare) ? bare.replace(/\s[-–]\s/g, " ") : by + " " + bare).replace(/["„”]/g, "").replace(/\s+/g, " ").trim().slice(0, 100));
-  }
+  const spotifyLink = song => "https://open.spotify.com/search/" + encodeURIComponent(songWords(song));
   /** Link adevarat, nu buton: doar asa iPhone-ul il da aplicatiei Spotify. */
   const spotify = (get, style) => make("a", { target: "_blank", rel: "noopener", href: "https://open.spotify.com/", style, onclick: e => {
     const song = get(); if (!song) { e.preventDefault(); toast("Pornește întâi o piesă."); return; } e.currentTarget.href = spotifyLink(song); if (want || via) sayPause(); } }, icon(SPOTIFY), make("span", { textContent: "Deschide în Spotify" }));
@@ -1317,7 +1317,7 @@ async function act(c) {
 // --- Aspect: ales pe telefon, pastrat pe PC ---
 const TABS = { Home: "Acasă", Player: "Acum", Search: "Caută", Lists: "Playlist-uri", Pc: "PC" };
 const PARTS = { scenes: "Scene", server: "Server FiveM", health: "Monitor PC", net: "Internet", care: "Programe și discuri", sessions: "Performanță în jocuri", mixer: "Mixerul din Windows", sound: "Egalizator", party: "Petrecere", film: "Filmare", sounds: "Panou de sunete", tools: "Ecran și fișiere", voice: "Voce", launch: "Pornește", output: "Sunetul iese prin", power: "Calculator" };
-const CHIPS = { queueOpen: "Urmează", like: "Apreciere", keep: "Salvează în playlist", shareOpen: "Trimite piesa" };
+const CHIPS = { queueOpen: "Urmează", words: "Versuri", like: "Apreciere", keep: "Salvează în playlist", shareOpen: "Trimite piesa" };
 const COLORS = { "#2fe57f": "Verde", "#38bdf8": "Albastru", "#a78bfa": "Mov", "#f472b6": "Roz", "#ff6b5a": "Roșu", "#fb923c": "Portocaliu", "#facc15": "Auriu", "#e5e7eb": "Argintiu" };
 // --- Tematici: "auto" urmareste calendarul telefonului ---
 const THEMES = {
@@ -3386,6 +3386,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Versuri", "Apasă „Versuri” în player. Textul merge odată cu piesa, iar dacă atingi un vers, muzica sare acolo.", ""],
   ["2026-12-27", "Ajutor și suport", "Ceva nu merge sau ai o idee? Apasă paleta de sus, apoi „Ajutor și suport”, și scrie-ne.", "site"],
   ["2026-12-27", "Economie de baterie", "Din paleta de sus: ecran negru singur după un minut și ecranul se poate stinge când nu cântă nimic.", "site"],
   ["2026-12-27", "Consum mai mic de baterie", "Animațiile sunt mai ușoare și se opresc când nu atingi telefonul.", ""],
@@ -3413,6 +3414,47 @@ function openNews() {
     make("div", { style: "padding:10px 0" }, make("b", { textContent: title }), ...(i < fresh ? [make("span", { textContent: "NOU", style: "margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--green);color:var(--ink);font-size:12px;font-weight:700" })] : []), make("p", { className: "sync", textContent: text, style: "margin:4px 0 0" }))]));
   try { localStorage.setItem("noutati", newsId(NEWS[0])); } catch { /* fara memorie */ } showNews(); if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
 }
+
+// --- Versuri: de la LRCLIB, gratuit si fara cont. Se cer doar cand deschizi foaia; pleaca numai numele piesei si al artistului. ---
+const lyricsSheet = make("dialog", { id: "lyricsSheet" }), lyricsBody = make("div"), lyricsSaved = new Map(); let lyricsFor = "", lyricsLines = [], lyricsAt = -1, lyricsShift = 0, lyricsHeld = 0;
+lyricsSheet.setAttribute("aria-label", "Versuri"); lyricsSheet.append(lyricsBody); document.body.append(lyricsSheet);
+lyricsSheet.onclick = e => { if (e.target === lyricsSheet) lyricsSheet.close(); };
+for (const e of ["pointerdown", "wheel", "touchmove"]) lyricsSheet.addEventListener(e, () => { lyricsHeld = Date.now() + 4000; }, { passive: true }); // cat cauti cu degetul, textul nu fuge
+const plain = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function songWords(song) {
+  const bare = String(song.title ?? "").replace(/[\[(【][^\])】]*[\])】]/g, x => /remix|cover|live|acoustic/i.test(x) && !/official|video|audio|lyric/i.test(x) ? " " + x.slice(1, -1) + " " : " ").replace(/\s[|•]\s.*$/, " ").replace(/\b(official (music )?(video|audio)|videoclip oficial|lyrics? video|visuali[sz]er|4k|hd)\b/gi, " "), by = String(song.artist ?? "").split(" • ")[0].replace(/VEVO$|\s*(Official|TV|Music)$/i, "");
+  // Titlurile „Artist - Piesa” spun deja cine canta; numele canalului ar incurca doar cautarea.
+  return (/\s[-–]\s/.test(bare) ? bare.replace(/\s[-–]\s/g, " ") : by + " " + bare).replace(/["„”]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
+}
+async function findLyrics(song) {
+  const words = songWords(song), have = new Set(plain(words).split(" ")), r = await fetch("https://lrclib.net/api/search?" + new URLSearchParams({ q: words }), { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error(r.status);
+  // Doar piese al caror titlu si artist se regasesc in ce canta acum; dintre ele, cea cu durata cea mai apropiata.
+  const fits = (await r.json()).filter(x => { const all = plain(x.trackName + " " + x.artistName).split(" ").filter(w => !/^(official|video|audio|feat|ft|lyrics?|remastered)$/.test(w)); return (x.syncedLyrics || x.plainLyrics) && all.filter(w => have.has(w)).length >= all.length * .7; });
+  const off = x => song.duration > 0 ? Math.abs(x.duration - song.duration) : 0, best = fits.sort((a, b) => off(a) + (a.syncedLyrics ? 0 : 15) - off(b) - (b.syncedLyrics ? 0 : 15))[0]; if (!best) return null;
+  const timed = best.syncedLyrics && off(best) < 20 ? [...best.syncedLyrics.matchAll(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/gm)].map(m => ({ at: m[1] * 60 + +m[2], text: m[3].trim() || "♪" })) : [];
+  return timed.length ? { timed } : { text: best.plainLyrics || best.syncedLyrics.replace(/^\[[^\]]*\]\s*/gm, "") };
+}
+async function showLyrics() {
+  const song = track, key = song ? song.title + "|" + song.artist : ""; lyricsFor = key; lyricsLines = []; lyricsAt = -1; lyricsShift = 0; lyricsHeld = 0; lyricsSheet.scrollTop = 0;
+  const say = (text, ...more) => lyricsBody.replaceChildren(make("h2", { textContent: "Versuri" }), make("p", { className: "sync", role: "status", textContent: text }), ...more);
+  if (!song) { say("Pornește o piesă și îi caut versurile."); return; }
+  if (!lyricsSaved.has(key)) { say("Caut versurile…"); try { lyricsSaved.set(key, await findLyrics(song)); } catch { if (lyricsFor === key) say("Nu am putut lua versurile. Verifică internetul.", make("div", { className: "actions" }, make("button", { textContent: "Încearcă din nou", onclick: showLyrics }))); return; } if (lyricsFor !== key) return; }
+  const got = lyricsSaved.get(key); if (!got) { say("Nu am găsit versuri pentru piesa asta."); return; }
+  const from = make("p", { className: "sync", textContent: "Versuri de la LRCLIB" });
+  if (!got.timed) { lyricsBody.replaceChildren(make("h2", { textContent: "Versuri" }), make("p", { className: "words", textContent: got.text }), from); return; }
+  const shift = by => () => { lyricsShift += by; lyricsHeld = 0; followLyrics(); toast(lyricsShift ? "Versuri mutate cu " + Math.abs(lyricsShift).toLocaleString("ro") + " s " + (lyricsShift > 0 ? "mai devreme" : "mai târziu") : "Versuri la loc"); };
+  lyricsLines = got.timed.map(line => { const el = make("button", { className: "line", textContent: line.text, onclick: async () => { if (!track?.canSeek) return; lyricsHeld = 0; await send("seek", Math.max(0, line.at - lyricsShift)); setTimeout(refresh, 500); } }); return { at: line.at, el }; });
+  lyricsBody.replaceChildren(make("h2", { textContent: "Versuri" }), ...lyricsLines.map(l => l.el), make("div", { className: "actions" }, make("button", { textContent: "Mai devreme", onclick: shift(.5) }), make("button", { textContent: "Mai târziu", onclick: shift(-.5) })), from); followLyrics();
+}
+function followLyrics() {
+  if (!lyricsSheet.open || document.hidden) return; if ((track ? track.title + "|" + track.artist : "") !== lyricsFor) { showLyrics(); return; }
+  if (!lyricsLines.length || !track) return; const t = position() + lyricsShift + .2, i = lyricsLines.findLastIndex(l => l.at <= t);
+  if (i !== lyricsAt) { lyricsLines[lyricsAt]?.el.classList.remove("on"); lyricsLines[i]?.el.classList.add("on"); lyricsAt = i; } else if (lyricsHeld !== -1 && !lyricsHeld) return;
+  if (Date.now() < lyricsHeld) return; lyricsHeld = 0; const el = lyricsLines[Math.max(0, i)].el; lyricsSheet.scrollTo({ top: el.offsetTop - lyricsSheet.clientHeight * .35, behavior: ui.motion && !calm.matches ? "smooth" : "auto" });
+}
+setInterval(followLyrics, 250);
+$("words").onclick = () => { if (!lyricsSheet.open) lyricsSheet.showModal(); showLyrics(); };
 
 const discoverBox = make("div"); let discoverShown = "", discoverAt = 0;
 function showDiscover(text) {
