@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Velvet">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com; connect-src https:; media-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com https://velvetmusic.duckdns.org:8767; connect-src https:; media-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -280,6 +280,8 @@
   @media (orientation:landscape) and (max-height:420px) { #deskText b { font-size:20px; } #deskText > span { font-size:15px; } #deskSeek { padding:8px 0 4px; } #deskTimes { font-size:12px; } }
   /* --- Animatii: doar transform si opacity, ca sa ramana fluide pe telefon --- */
   body { isolation:isolate; }
+  html:has(.insite), body.insite { background:none; } body.insite { padding-top:0; }
+  .insite > :is(svg, canvas, nav, .brand, #mini, #resume, main), .insite::before, .insite::after { display:none !important; }
   /* --- Tematici: aceeasi scena in spatele paginii, colorata diferit; --cap e zapada asezata pe butoane --- */
   #scene { display:none; position:fixed; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; }
   .themed #scene { display:block; } #scene use { opacity:.5; } .themed #aurora { display:none; }
@@ -396,7 +398,7 @@
 
   /* Velvet oriunde */
   #video { position:fixed; z-index:60; overflow:hidden; border-radius:16px; background:#000; box-shadow:0 0 0 2px #fff,0 10px 40px #0008; } #video iframe { display:block; width:100%; height:100%; border:0; }
-  #video.away { opacity:0; pointer-events:none; z-index:-1; } .docked .page { padding-bottom:216px; } .away:not(.file) #art { width:min(100cqw,100cqh); height:min(100cqw,100cqh); max-height:none; aspect-ratio:auto; object-fit:cover; border:0; box-shadow:none; filter:blur(26px) saturate(1.3); opacity:.75; }
+  #viewPc.framed:not([hidden]) { padding:0; overflow:hidden; display:flex; } #viewPc iframe { flex:1; width:100%; border:0; background:none; color-scheme:normal; } #video.away { opacity:0; pointer-events:none; z-index:-1; } .docked .page { padding-bottom:216px; } .away:not(.file) #art { width:min(100cqw,100cqh); height:min(100cqw,100cqh); max-height:none; aspect-ratio:auto; object-fit:cover; border:0; box-shadow:none; filter:blur(26px) saturate(1.3); opacity:.75; }
   #deskMic, #lock, #phone, body:not(.speech) #mic, .ios .vol, .ios #deskQuieter, .ios #deskLouder { display:none !important; } #viewPc a.button { margin:4px 0 14px; }
 </style>
 </head>
@@ -856,7 +858,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798387709"; let looked = 0;
+  const MADE = "1798388400"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -964,11 +966,33 @@ const away = (() => {
   }
 
   // --- Pagina PC: merge doar acasa ---
-  function pc() {
-    if ($("viewPc").hidden) return; const open = part => { location.href = (data.home || "http://velvet.local:8765/") + "#pc" + (part ? "-" + part : ""); };
-    $("viewPc").replaceChildren(make("h2", { textContent: "PC" }), make("p", { className: "hint", textContent: "Merge pe internetul de acasă, cu PC-ul pornit. Atinge ce vrei și se deschide în Velvet." }),
-      make("div", { className: "actions" }, make("button", { className: "main", textContent: "Deschide Velvet de acasă", onclick: () => open("") })),
-      ...Object.entries(PARTS).map(([part, name]) => make("button", { className: "choice", onclick: () => open(part) }, icon(MONITOR), make("span", {}, name, make("small", { textContent: "Se deschide în Velvet" })))));
+  const CASA = "https://velvetmusic.duckdns.org:8767", HOMEKEY = "velvet-casa"; let pcTry = 0, pcLeft = 0, pcSaid = false;
+  const homeKey = () => { try { return read(HOMEKEY, "") || new URL(data.home).searchParams.get("k") || ""; } catch { return ""; } };
+  addEventListener("message", e => { if (e.origin === CASA && e.data === "velvet-pc") pcSaid = true; });
+  function pcNote(hint, ...buttons) {
+    $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(make("h2", { textContent: "PC" }), make("p", { className: "hint", textContent: hint }), ...(buttons.length ? [make("div", { className: "actions" }, ...buttons)] : []));
+  }
+  /** Velvet recunoaste browserul in care a mai fost deschis si trimite inapoi cheia, in partea de link care nu ajunge pe niciun server. */
+  const pair = () => { sessionStorage.setItem("casa-cerut", "1"); location.href = "http://velvet.local:8765/?leaga=1"; };
+  async function pc() {
+    clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
+    const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: pc }); pcNote("Caut PC-ul…");
+    try { if (!CASA) throw 0; await real(CASA + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(6000) }); }
+    catch { if (turn === pcTry && !box.hidden) pcNote("Nu găsesc PC-ul. Merge doar pe internetul de acasă, cu PC-ul pornit.", again()); return; }
+    if (turn !== pcTry || box.hidden) return;
+    if (!homeKey()) {
+      if (!want && !sessionStorage.getItem("casa-cerut")) { pair(); return; }
+      pcNote("PC-ul e aici, dar nu recunoaște încă browserul acesta. Deschide o dată Velvet de acasă în el, apoi conectează.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: pair })); return;
+    }
+    pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" });
+    box.classList.add("framed"); box.replaceChildren(frame);
+    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; localStorage.removeItem(HOMEKEY); pcNote("PC-ul nu a deschis pagina. Încearcă din nou sau conectează-l iar.", again(), make("button", { textContent: "Conectează PC-ul", onclick: pair })); }, 9000);
+  }
+  /** Plecat de pe pagina PC: dupa un minut nu mai intreaba PC-ul degeaba. */
+  function pcRest() { clearTimeout(pcLeft); if ($("viewPc").hidden) pcLeft = setTimeout(() => { $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(); }, 60000); }
+  function paired() {
+    const key = location.hash.match(/^#casa=([\w-]{8,128})$/)?.[1]; if (!key) return;
+    history.replaceState(null, "", location.pathname); keep(HOMEKEY, key); sessionStorage.removeItem("casa-cerut"); go("Pc");
   }
 
   /** Dupa ce pagina e gata. */
@@ -976,7 +1000,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn();
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecran aprins in modul birou, si cautare cu vocea unde browserul o are ---
   let lamp = null, lampOn = false;
@@ -1319,6 +1343,9 @@ function show(state) {
 }
 
 // --- Ecranul blocat: un sunet inaudibil tine pagina activa, iar Media Session arata piesa de pe PC. ---
+// Pagina PC aratata chiar in site-ul public: fara meniu si fara sunetul care tine butoanele pe ecranul blocat.
+const inSite = window.top !== window && new URLSearchParams(location.search).get("in") === "site";
+document.body.classList.toggle("insite", inSite); if (inSite) parent.postMessage("velvet-pc", "*");
 const hum = $("hum"), session = null;
 // Aplicatia Android are propriile comenzi pe ecranul blocat.
 const inApp = /VelvetApp/.test(navigator.userAgent);
