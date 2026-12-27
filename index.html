@@ -867,7 +867,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798394800"; let looked = 0;
+  const MADE = "1798395443"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1079,13 +1079,50 @@ const away = (() => {
     keep(HOMEKEY, m[1]); keep(HOMEHOST, m[2]); CASA = "https://" + m[2] + ":8767"; go("Pc");
   }
 
+  // --- Developer: apare doar in browserul deblocat cu linkul secret; aici sta numai amprenta lui. Panoul arata si schimba doar lucruri din browserul acesta. ---
+  const DEVNAME = "velvet-dev", DEVMARK = "7ec6704939c1ba65a84eec496d48b6fc3c754c500f0a5a92678fc1bfa5f4d731", slips = []; let devOn = false;
+  const slip = text => { slips.push(new Date().toLocaleTimeString("ro") + "  " + String(text).slice(0, 300)); if (slips.length > 40) slips.shift(); };
+  addEventListener("error", e => slip(e.message || "nu s-a incarcat: " + (e.target?.src || e.target?.href || "?").split("?")[0]), true); addEventListener("unhandledrejection", e => slip(e.reason?.message ?? e.reason)); addEventListener("securitypolicyviolation", e => slip("blocat: " + e.violatedDirective + " " + e.blockedURI));
+  async function devCheck() {
+    const given = location.hash.match(/^#dev=([0-9a-f]{32})$/)?.[1]; if (given) history.replaceState(null, "", location.pathname);
+    const secret = given ?? read(DEVNAME, ""); if (!secret || !DEVMARK) return;
+    const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("velvet-dev:" + secret)))].map(x => x.toString(16).padStart(2, "0")).join("");
+    devOn = sum === DEVMARK; if (!devOn) { if (given) toast("Linkul de developer nu e bun."); else localStorage.removeItem(DEVNAME); return; }
+    if (given) { keep(DEVNAME, given); toast("Modul developer e pornit"); devPanel(); }
+  }
+  const devGroup = () => devOn ? [make("div", { className: "group" }, make("h3", { textContent: "Developer" }), make("div", { className: "actions" }, make("button", { textContent: "Deschide panoul", onclick: () => { $("uiSheet").close(); devPanel(); } })))] : [];
+  function devFacts() {
+    const size = k => Math.round((localStorage.getItem(k)?.length ?? 0) / 1024), total = Object.keys(localStorage).reduce((n, k) => n + size(k), 0);
+    return [["Versiune", +MADE ? new Date(MADE * 1000).toLocaleString("ro", { dateStyle: "medium", timeStyle: "short" }) : "?"], ["Player YouTube", !frame ? "nepornit" : (ready ? "gata" : "se încarcă") + ", stare " + state], ["Se aude", label()], ["Ecran ținut pornit", !navigator.wakeLock ? "browserul nu știe" : lamp && !lamp.released ? "da" : "nu"],
+      ["Cont YouTube", acc ? (pass() ? "conectat" : "acces expirat") : "neconectat"], ["Cheie de căutare", read(KEYNAME, "") ? "a ta" : SITEKEY ? "a site-ului" : "lipsește"], ["PC", CASA && homeKey() ? "legat" : "nelegat"], ["Playlisturi", `${mine.lists.length} proprii, ${mine.linked.length} din YouTube`], ["Fișiere în telefon", String(files.size)], ["Memorie browser", total + " KB din ~5000"],
+      ["Ecran", `${innerWidth}×${innerHeight}, x${devicePixelRatio}`], ["Browser", navigator.userAgent.match(/(CriOS|FxiOS|Edg|Chrome|Version|Firefox)\/[\d.]+/)?.[0] ?? "?"]];
+  }
+  async function devTests(out) {
+    const lines = new Map(), show = () => out.replaceChildren(...[...lines].map(([n, v]) => make("div", { className: "place" }, make("b", { textContent: n }), make("span", { textContent: v }))));
+    const test = async (name, run) => { lines.set(name, "…"); show(); const from = performance.now(); try { const said = await run(); lines.set(name, `${said || "merge"} (${Math.round(performance.now() - from)} ms)`); } catch (e) { lines.set(name, "NU: " + (e.message || e)); slip(name + ": " + (e.message || e)); } show(); };
+    const get = async (u, how = {}) => { const r = await real(u, { cache: "no-store", signal: AbortSignal.timeout(8000), ...how }); if (how.mode !== "no-cors" && !r.ok) throw Error("răspuns " + r.status); return r; };
+    await Promise.all([test("Site", async () => { const m = (await (await get(here())).text()).match(/const MADE = "(\d+)"/)?.[1]; return m && +m > +MADE ? "există o versiune mai nouă" : "ultima versiune"; }), test("YouTube și cheia", async () => { await google("videos", { part: "id", id: "dQw4w9WgXcQ" }); }), test("Vremea", async () => { await get("https://api.open-meteo.com/v1/forecast?latitude=45&longitude=25&current=temperature_2m"); }),
+      test("PC-ul", async () => { if (!CASA || !homeKey()) return "nelegat"; await get(CASA + "/icon.png", { mode: "no-cors" }); return "răspunde"; })]);
+  }
+  function devPanel() {
+    const facts = devFacts(), log = make("pre", { textContent: slips.length ? slips.join("\n") : "Nicio eroare de la deschidere.", style: "white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;user-select:text;-webkit-user-select:text" }), out = make("div");
+    const act = (text, run) => make("button", { textContent: text, onclick: run }), link = (text, href) => make("a", { className: "button", href, target: "_blank", rel: "noopener", textContent: text }), pair2 = (...x) => make("div", { className: "actions" }, ...x);
+    $("keysTitle").textContent = "Developer"; $("keysBody").replaceChildren(make("p", { className: "sync", textContent: "Panoul apare doar în browserul acesta. Butoanele schimbă numai ce e aici, nu și la ceilalți." }),
+      make("h3", { textContent: "Stare" }), ...facts.map(([n, v]) => make("div", { className: "place" }, make("b", { textContent: n }), make("span", { textContent: v }))),
+      make("h3", { textContent: "Teste" }), pair2(act("Testează tot", () => devTests(out)), act("Reîmprospătează", devPanel)), out,
+      make("h3", { textContent: "Erori" }), log, pair2(act("Copiază raportul", async () => { try { await navigator.clipboard.writeText([...devFacts().map(x => x.join(": ")), "", ...slips].join("\n")); toast("Raport copiat, fără chei"); } catch { toast("Browserul nu lasă copierea."); } })),
+      make("h3", { textContent: "Unelte" }), pair2(act("Reîncarcă site-ul", () => location.reload()), act("Golește căutările", () => { localStorage.removeItem(FOUND); localStorage.removeItem(TOPS); toast("Căutările și topurile salvate au fost golite"); devPanel(); })), pair2(act("Vezi limita căutării", () => { $("keysSheet").close(); askKey("", true); }), act("Vezi ecranul negru", () => { $("keysSheet").close(); nightOn(); })),
+      make("h3", { textContent: "Administrare" }), pair2(link("Căutări folosite azi", "https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas"), link("Conectări Google", "https://console.cloud.google.com/auth/audience")), pair2(link("GitHub", "https://github.com/velvet-music/velvet-music.github.io"), link("Descărcări Velvet", "https://github.com/velvet-music/velvet-music.github.io/releases")),
+      sureButton("danger", "", "Ieși din modul developer", () => { localStorage.removeItem(DEVNAME); devOn = false; $("keysSheet").close(); toast("Modul developer e oprit aici"); }));
+    if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
+  }
   /** Dupa ce pagina e gata. */
   function begin() {
     nightReady();
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
@@ -1117,7 +1154,7 @@ const away = (() => {
   }
   const thumb = id => id === "cont" ? acc?.photo : files.has(id) ? files.get(id).cover : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
   const section = rows => [make("h3", { textContent: "Fișierele mele" }), make("p", { className: "sync", textContent: "Piese pe care le ai în telefon. Cântă fără videoclip, fără reclame și fără internet." }), ...rows, make("div", { className: "actions" }, make("button", { textContent: "Adaugă piese din telefon", onclick: () => $("musicPick").click() }))];
-  return { account, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
+  return { account, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
 })();
 </script>
 <script>
@@ -2408,7 +2445,7 @@ function showLook() {
     group("Butoane în player", choice(Object.entries(CHIPS), null, () => {})),
     group("Meniul de jos", ...order(TABS, ui.tabs, ui.noTabs, (tabs, noTabs) => setLook({ tabs, noTabs }))),
     group("Pagina de pornire", choice(ui.tabs.filter(t => !ui.noTabs.includes(t)).map(t => [t, TABS[t]]), ui.start, start => setLook({ start }))),
-    make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
+    ...away.devGroup(), make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
     sureButton("danger", "", "Revino la aspectul inițial", () => { coverHue = null; setLook(Object.fromEntries(Object.keys(ui).map(k => [k, undefined]))); }));
   const chips = $("uiBody").children[7].querySelectorAll(".tags button");
   Object.keys(CHIPS).forEach((id, i) => { const on = !ui.noChips.includes(id); chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on); chips[i].onclick = () => setLook({ noChips: toggle(ui.noChips, id) }); });
