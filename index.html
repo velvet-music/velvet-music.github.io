@@ -868,7 +868,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798399308"; let looked = 0;
+  const MADE = "1798399951"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1192,7 +1192,7 @@ const away = (() => {
     if (!$("keysSheet").open) $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
   }
   // --- Alerte si suport: pleaca la releu, care le pune pe Discord. Fara nume, email, piese, cautari sau alte date despre cine foloseste site-ul. ---
-  const RELAY = "", MET = "velvet-salutat"; let errorsSent = 0, helpAt = 0;
+  const RELAY = "https://valvet-loguri.andreitaru2008.workers.dev", MET = "velvet-salutat"; let errorsSent = 0, helpAt = 0;
   const device = () => (/iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "calculator") + ", " + (navigator.userAgent.match(/(CriOS|FxiOS|EdgiOS|Edg|OPR|Firefox|Chrome|Version)\/\d+/)?.[0].replace("CriOS", "Chrome").replace("Version", "Safari") ?? "alt browser") + ", versiunea " + (+MADE ? new Date(MADE * 1000).toLocaleString("ro", { dateStyle: "short", timeStyle: "short" }) : "?");
   async function report(kind, text = "", contact = "") {
     if (!RELAY) return false;
@@ -3386,6 +3386,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Ajutor și suport", "Ceva nu merge sau ai o idee? Apasă paleta de sus, apoi „Ajutor și suport”, și scrie-ne.", "site"],
   ["2026-12-27", "Economie de baterie", "Din paleta de sus: ecran negru singur după un minut și ecranul se poate stinge când nu cântă nimic.", "site"],
   ["2026-12-27", "Consum mai mic de baterie", "Animațiile sunt mai ușoare și se opresc când nu atingi telefonul.", ""],
   ["2026-12-27", "Noutăți", "Aici vezi ce s-a adăugat. Când apare ceva nou, primești un card pe Acasă.", ""],
