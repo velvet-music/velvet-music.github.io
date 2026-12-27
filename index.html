@@ -690,16 +690,23 @@ const away = (() => {
     const name = plain(s.artist).split(/ și | si |,|&/)[0].trim(), others = shuffle([...library.values()].filter(x => x.id !== s.id && files.has(x.id) === files.has(s.id))), same = name ? others.filter(x => plain(x.artist).includes(name)) : [];
     queue = [s, ...new Set([...same.slice(0, 15), ...others.slice(0, 40)])].slice(0, 41); failed = 0; load(0); return true;
   }
+  /** Dupa innoirea paginii piesa oprita sta la locul ei, fara sa porneasca. */
+  function park(duration) {
+    const s = mine.session, song = s?.queue?.[s.at]; if (!song || queue[at] || files.has(song.id)) return;
+    queue = songsOf(s.queue); at = Math.min(s.at, queue.length - 1); state = -1; want = false; startAt = s.time; startedAt = Date.now(); seen = { time: s.time, at: Date.now(), duration }; entry = null; heard = 0;
+    openFrame(queue[at].id, s.time, 0); setTimeout(refresh, 0); place();
+  }
+  function openFrame(id, from, play) {
+    frame = document.createElement("iframe"); Object.assign(frame, { allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", title: "Player YouTube", referrerPolicy: "strict-origin-when-cross-origin" });
+    frame.src = `${YT}/embed/${id}?enablejsapi=1&playsinline=1&rel=0&autoplay=${play}&start=${Math.floor(from)}&origin=${encodeURIComponent(location.origin)}`;
+    frame.onload = () => { clearInterval(ping); ping = setInterval(() => ready ? clearInterval(ping) : tell({ event: "listening" }), 300); };
+    $("video").append(frame);
+  }
   function load(index, from = 0) {
     at = index; state = -1; want = true; startAt = from; startedAt = Date.now(); seen = { time: from, at: Date.now(), duration: 0 }; entry = null; heard = 0; const { id } = queue[at]; document.body.classList.toggle("file", isFile());
     if (isFile()) { if (frame) ask("pauseVideo"); playFile(id, from); remember(); setTimeout(refresh, 0); place(); return; }
     sound.pause(); screen();
-    if (!frame) {
-      frame = document.createElement("iframe"); Object.assign(frame, { allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", title: "Player YouTube", referrerPolicy: "strict-origin-when-cross-origin" });
-      frame.src = `${YT}/embed/${id}?enablejsapi=1&playsinline=1&rel=0&autoplay=1&start=${Math.floor(from)}&origin=${encodeURIComponent(location.origin)}`;
-      frame.onload = () => { clearInterval(ping); ping = setInterval(() => ready ? clearInterval(ping) : tell({ event: "listening" }), 300); };
-      $("video").append(frame);
-    } else ask("loadVideoById", id, Math.floor(from));
+    if (!frame) openFrame(id, from, 1); else ask("loadVideoById", id, Math.floor(from));
     remember(); setTimeout(refresh, 0); place();
     setTimeout(() => { if (queue[at]?.id === id && want && state === -1 && !document.hidden) toast("Dacă rulează o reclamă, piesa pornește după ea. Altfel, atinge o dată videoclipul."); }, 5000);
   }
@@ -871,12 +878,25 @@ const away = (() => {
     if (!CLIENT) return []; const has = acc || mine.linked.some(l => l.account);
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
-  // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798401268"; let looked = 0;
+  // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
+  const MADE = "1798402147"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
-    if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
-    try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
+    if (document.hidden) return;
+    if (!newer && Date.now() - looked > 120000) {
+      looked = Date.now();
+      try { // intai doar antetul, cativa octeti; pagina intreaga se cere numai cand s-a schimbat
+        const ask = { cache: "no-cache", signal: AbortSignal.timeout(15000) }, tag = (await real(here(), { ...ask, method: "HEAD" })).headers.get("etag");
+        if (!tag || tag !== seenTag) { const r = await real(here(), ask), made = r.ok ? (await r.text()).match(/const MADE = "(\d+)"/)?.[1] : ""; if (made) seenTag = tag ?? ""; if (made && +made > +MADE && sessionStorage.getItem("innoit") !== made) newer = made; }
+      } catch { /* fara internet */ }
+    }
+    if (!newer || document.hidden) return;
+    if (want || via) { if (!toldNew) { toldNew = true; toast("Am o versiune nouă. O pun singur după ce oprești muzica.", 5000); } return; }
+    const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== "range";
+    if (isFile() || bringing || location.hash || typing || document.querySelector("dialog[open]") || Date.now() - touched < (queue[at] ? 30000 : 5000)) return;
+    remember(); sessionStorage.setItem("innoit", newer); sessionStorage.setItem("updated", "1"); sessionStorage.setItem("unde", JSON.stringify([view, Math.round(scrollY), queue[at] ? seen.duration || 1 : 0])); location.reload();
   }
+  /** Dupa innoire te intorci pe aceeasi pagina. */
+  function backWhere() { try { const [name, top, parked] = JSON.parse(sessionStorage.getItem("unde")) ?? []; sessionStorage.removeItem("unde"); if (parked) park(parked); if (VIEWS.includes(name)) { go(name); setTimeout(() => scrollTo(0, top), 800); } } catch { /* ramane pagina de pornire */ } }
   // --- Un playlist trimis unui prieten: linkul spune doar ce piese sunt, dupa #, deci nu trece pe la niciun server ---
   async function share(list) {
     toast("Pregătesc linkul…", 15000); const real = list.songs.filter(s => goodId(s.id) && !files.has(s.id)); if (!real.length) { toast("Playlistul nu are piese care se pot trimite."); return; }
@@ -1253,7 +1273,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
@@ -3411,6 +3431,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Actualizări fără refresh", "Site-ul își ia singur versiunea nouă, când nu cântă muzica și nu scrii nimic. Rămâi pe aceeași pagină.", "site"],
   ["2026-12-27", "Răspunsuri pe loc", "Răspunsul de la suport apare singur, în câteva secunde, fără să reîncarci pagina.", "site"],
   ["2026-12-27", "Răspuns la suport", "Scrii din „Ajutor și suport”, iar răspunsul apare chiar pe site: un card pe Acasă și conversația în același loc.", "site"],
   ["2026-12-27", "Versuri", "Apasă „Versuri” în player. Textul merge odată cu piesa, iar dacă atingi un vers, muzica sare acolo.", ""],
