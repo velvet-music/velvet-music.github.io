@@ -399,6 +399,7 @@
   @keyframes wait { from { opacity:.35; } }
 
   @media (orientation:landscape) and (max-height:520px) { nav::before { top:0; height:26px; } }
+  body.idle :not(#art, #deskArt), body.idle :not(#art, #deskArt)::before { animation-play-state:paused !important; } body.idle #toggle::before { animation:none !important; }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after, *::backdrop { transition:none !important; animation:none !important; } }
 
   /* Velvet oriunde */
@@ -867,7 +868,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798398848"; let looked = 0;
+  const MADE = "1798399308"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1227,7 +1228,18 @@ const away = (() => {
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
+  // Economie: dupa un minut fara atingeri vine ecranul negru, iar daca nu canta nimic telefonul are voie sa se stinga.
+  const SAVER = "velvet-economie"; let saver = read(SAVER, false) === true, touched = Date.now();
+  for (const e of ["pointerdown", "keydown", "scroll"]) addEventListener(e, () => { touched = Date.now(); }, { capture: true, passive: true });
+  function save4() {
+    if (!saver || document.hidden || Date.now() - touched < 60000) return; const plays = via || state === 1 || state === 3 || isFile() && want;
+    if (plays) { if (!night.open && $("viewPc").hidden && !document.querySelector("dialog[open]")) nightOn(); } else if (Date.now() - touched > 120000 && lamp && !lamp.released) lamp.release().catch(() => { });
+  }
+  const saverGroup = () => { const set = on => { saver = on; keep(SAVER, on); wake(); showLook(); toast(on ? "Economie de baterie pornită" : "Economie de baterie oprită"); };
+    return make("div", { className: "group" }, make("h3", { textContent: "Economie de baterie" }), make("div", { className: "tags" }, ...[[true, "Pornită"], [false, "Oprită"]].map(([v, text]) => make("button", { textContent: text, className: saver === v ? "on" : "", onclick: () => set(v) }))),
+      make("p", { className: "sync", textContent: "După un minut fără atingeri, ecranul devine negru cât cântă muzica. Dacă nu cântă nimic, telefonul se poate stinge." })); };
   async function wake() {
+    if (saver && Date.now() - touched > 120000 && !via && !want) return;
     if (document.hidden || lampAsk || lamp && !lamp.released) return; lampAsk = true;
     try { lamp = await navigator.wakeLock?.request("screen"); } catch { /* mai incearca la urmatoarea atingere */ } lampAsk = false;
   }
@@ -1237,7 +1249,7 @@ const away = (() => {
     night.querySelector("b").textContent = new Date().toLocaleTimeString("ro", { hour: "2-digit", minute: "2-digit" }); night.querySelector("span").textContent = track?.title ?? "";
     night.classList.add("lit"); clearTimeout(nightHint); nightHint = setTimeout(() => night.classList.remove("lit"), 2500);
   }
-  function nightOn() { if (night.open) return; nightTap = 0; night.show(); document.body.classList.add("night"); place(); nightShow(); wake(); }
+  function nightOn() { if (night.open) return; nightTap = 0; night.show(); document.body.classList.add("night"); weather.run?.(); place(); nightShow(); wake(); }
   // --- Spotify: deschide piesa cautata in aplicatia lor, unde muzica merge si cu ecranul blocat. Fara cont legat de site. ---
   const SPOTIFY = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.600 14.400a.62.62 0 0 1-.86.21c-2.350-1.440-5.300-1.760-8.790-.96a.62.62 0 1 1-.28-1.210c3.810-.87 7.080-.5 9.720 1.110.3.18.39.57.21.85zm1.220-2.730a.78.78 0 0 1-1.070.26c-2.690-1.650-6.790-2.130-9.970-1.170a.78.78 0 1 1-.45-1.490c3.640-1.100 8.150-.57 11.240 1.330.36.22.48.7.25 1.070zm.11-2.840C14.700 8.920 9.370 8.750 6.290 9.680a.93.93 0 1 1-.54-1.790c3.530-1.070 9.410-.86 13.120 1.340a.93.93 0 0 1-.94 1.600z";
   function spotifyLink(song) {
@@ -1254,10 +1266,10 @@ const away = (() => {
     night = make("dialog", { id: "night" });
     night.setAttribute("aria-label", "Ecran negru"); night.append(make("div", {}, make("b"), make("span"), make("small", { textContent: "Atinge de două ori ca să revii" })));
     night.onclick = () => { const now = Date.now(); if (now - nightTap < 450) night.close(); else { nightTap = now; nightShow(); } };
-    night.onclose = () => { clearTimeout(nightHint); document.body.classList.remove("night"); place(); };
+    night.onclose = () => { clearTimeout(nightHint); document.body.classList.remove("night"); weather.run?.(); place(); };
     document.body.append(night); const small = make("button", { id: "miniNight", onclick: nightOn }, icon(MOON)); small.setAttribute("aria-label", "Ecran negru"); $("miniToggle").before(small);
     $("listen").after(make("button", { id: "nightOpen", onclick: nightOn }, icon(MOON), make("span", { textContent: "Ecran negru" })), spotify(() => queue[at], "flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:20px;background:var(--soft);color:inherit;font-size:14px;font-weight:500;white-space:nowrap;text-decoration:none"));
-    wake(); setInterval(wake, 5000); document.addEventListener("visibilitychange", wake); document.addEventListener("click", wake, true);
+    wake(); setInterval(() => { save4(); wake(); }, 5000); document.addEventListener("visibilitychange", wake); document.addEventListener("click", wake, true);
   }
   const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition; let hears = null;
   function listen() {
@@ -1267,7 +1279,7 @@ const away = (() => {
   }
   const thumb = id => id === "cont" ? acc?.photo : files.has(id) ? files.get(id).cover : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
   const section = rows => [make("h3", { textContent: "Fișierele mele" }), make("p", { className: "sync", textContent: "Piese pe care le ai în telefon. Cântă fără videoclip, fără reclame și fără internet." }), ...rows, make("div", { className: "actions" }, make("button", { textContent: "Adaugă piese din telefon", onclick: () => $("musicPick").click() }))];
-  return { account, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
+  return { account, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
 })();
 </script>
 <script>
@@ -1417,7 +1429,7 @@ function weather() {
   };
   const fill = () => { const k = KINDS[kind]; sparks = []; rockets = []; next = 0; bits = k ? Array.from({ length: Math.round(k.many * Math.min(1, width * height / 600000)) }, () => k.make(any(0, height))) : []; };
   const resize = () => {
-    const scale = Math.min(devicePixelRatio || 1, 2);
+    const scale = Math.min(devicePixelRatio || 1, 1.25); // fulgii sunt neclari oricum; rezolutia intreaga consuma bateria
     width = innerWidth; height = innerHeight; canvas.width = width * scale; canvas.height = height * scale;
     draw.setTransform(scale, 0, 0, scale, 0, 0); fill();
   };
@@ -1435,6 +1447,7 @@ function weather() {
     });
   };
   const step = now => {
+    if (now - last < 30) { frame = requestAnimationFrame(step); return; } // cel mult 30 de cadre pe secunda
     const dt = Math.max(0, Math.min(.05, (now - last) / 1000)), k = KINDS[kind]; last = now; // dupa o pauza, nimic nu sare
     draw.clearRect(0, 0, width, height);
     bits.forEach((b, i) => { b.at += dt; if (k.move(b, dt)) b = bits[i] = k.make(); draw.globalAlpha = b.light ?? 1; draw.fillStyle = b.color; k.paint(b); });
@@ -1445,11 +1458,20 @@ function weather() {
     cancelAnimationFrame(frame);
     const wanted = themeNow() ? THEMES[themeNow()].fall : seasonOn() === "winter" ? "snow" : ""; // iarna ninge si fara tematica
     if (wanted !== kind) { kind = wanted; fill(); }
+    if (document.body.classList.contains("idle") || document.body.classList.contains("night")) return; // imaginea ramane pe loc
     if (kind && ui.motion && !calm.matches) { last = performance.now(); frame = requestAnimationFrame(step); } else draw.clearRect(0, 0, width, height);
   };
   resize(); addEventListener("resize", () => { if (innerWidth !== width || innerHeight !== height) resize(); });
   calm.addEventListener("change", weather.run); weather.run();
 }
+/** Telefonul lasat jos: dupa 20 de secunde fara atingeri animatiile stau pe loc, ca sa nu consume bateria. */
+let idleTimer = 0;
+function awakeNow() {
+  clearTimeout(idleTimer); idleTimer = setTimeout(() => { document.body.classList.add("idle"); weather.run?.(); }, 20000);
+  if (document.body.classList.contains("idle")) { document.body.classList.remove("idle"); weather.run?.(); }
+}
+for (const e of ["pointerdown", "keydown", "scroll", "wheel"]) addEventListener(e, awakeNow, { capture: true, passive: true });
+awakeNow();
 /** Culoarea cea mai vie de pe coperta: grupam pixelii pe nuante si o luam pe cea mai prezenta. */
 function coverColor(img) {
   if (!ui.cover) return;
@@ -1545,7 +1567,7 @@ async function jump(seconds) {
   await send("seek", to); setTimeout(refresh, 400);
 }
 function tick() {
-  if (!track || Date.now() < holdSeek) return;
+  if (!track || Date.now() < holdSeek || document.hidden || document.body.classList.contains("night")) return;
   const pos = position();
   $("seek").value = pos; fill($("seek"));
   $("now").textContent = clock(pos);
@@ -2559,7 +2581,7 @@ function showLook() {
     group("Meniul de jos", ...order(TABS, ui.tabs, ui.noTabs, (tabs, noTabs) => setLook({ tabs, noTabs }))),
     group("Pagina de pornire", choice(ui.tabs.filter(t => !ui.noTabs.includes(t)).map(t => [t, TABS[t]]), ui.start, start => setLook({ start }))),
     make("div", { className: "actions" }, make("button", { textContent: "Noutăți", onclick: () => { $("uiSheet").close(); openNews(); } })),
-    ...away.devGroup(), make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
+    away.saverGroup(), ...away.devGroup(), make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
     sureButton("danger", "", "Revino la aspectul inițial", () => { coverHue = null; setLook(Object.fromEntries(Object.keys(ui).map(k => [k, undefined]))); }));
   const chips = $("uiBody").children[7].querySelectorAll(".tags button");
   Object.keys(CHIPS).forEach((id, i) => { const on = !ui.noChips.includes(id); chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on); chips[i].onclick = () => setLook({ noChips: toggle(ui.noChips, id) }); });
@@ -3364,6 +3386,8 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Economie de baterie", "Din paleta de sus: ecran negru singur după un minut și ecranul se poate stinge când nu cântă nimic.", "site"],
+  ["2026-12-27", "Consum mai mic de baterie", "Animațiile sunt mai ușoare și se opresc când nu atingi telefonul.", ""],
   ["2026-12-27", "Noutăți", "Aici vezi ce s-a adăugat. Când apare ceva nou, primești un card pe Acasă.", ""],
   ["2026-12-27", "Alegi tu piesa pentru PC", "Când treci la „Pe PC” în „Unde se aude”, nu mai pornește nimic singur. Cântă piesa pe care o alegi după aceea.", "site"],
   ["2026-12-27", "Deschide în Spotify", "Butonul e în player și la + de lângă fiecare piesă. În Spotify muzica merge și cu ecranul blocat.", "site"],
