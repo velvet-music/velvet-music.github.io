@@ -702,7 +702,12 @@ const away = (() => {
     frame.onload = () => { clearInterval(ping); ping = setInterval(() => ready ? clearInterval(ping) : tell({ event: "listening" }), 300); };
     $("video").append(frame);
   }
+  /** Muzica trece pe PC: playerul din telefon se scoate de tot, fiindca o pauza ceruta cat se incarca poate fi ignorata. */
+  function silence() {
+    const time = timeNow(); command("pause"); clearInterval(ping); frame?.remove(); frame = null; ready = false; sound.pause(); want = false; state = 2; seen = { ...seen, time, at: Date.now() };
+  }
   function load(index, from = 0) {
+    if (via) { if (queue[index]) sendPc(queue[index]); return; } // cat canta PC-ul, telefonul nu porneste nimic
     at = index; state = -1; want = true; startAt = from; startedAt = Date.now(); seen = { time: from, at: Date.now(), duration: 0 }; entry = null; heard = 0; const { id } = queue[at]; document.body.classList.toggle("file", isFile());
     if (isFile()) { if (frame) ask("pauseVideo"); playFile(id, from); remember(); setTimeout(refresh, 0); place(); return; }
     sound.pause(); screen();
@@ -749,7 +754,7 @@ const away = (() => {
     if (c === "mute") { muted = !muted; volume(); return; }
     if (!queue[at]) return;
     if (c === "toggle") c = state === 1 || state === 3 || state === -1 && want ? "pause" : "play";
-    if (c === "play") { want = true; if (state === 0) load(at); else if (isFile()) sound.play().catch(() => {}); else ask("playVideo"); }
+    if (c === "play") { want = true; if (state === 0) load(at); else if (!frame && !isFile()) load(at, seen.time); else if (isFile()) sound.play().catch(() => {}); else ask("playVideo"); }
     if (c === "pause") { want = false; if (isFile()) sound.pause(); else ask("pauseVideo"); remember(); }
     if (c === "next") next(false);
     if (c === "prev") { if (timeNow() > 5 || at < 1) { if (isFile()) sound.currentTime = 0; else ask("seekTo", 0, true); seen = { ...seen, time: 0, at: Date.now() }; } else load(at - 1); }
@@ -879,7 +884,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798402147"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798403028"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1084,15 +1089,23 @@ const away = (() => {
     for (const [name, run] of Object.entries({ play: send("play"), pause: send("pause"), nexttrack: send("next"), previoustrack: send("prev"), seekto: null })) try { m.setActionHandler(name, run); } catch { /* browser mai vechi */ }
   }
   /** Apelata chiar din atingere, ca iPhone-ul sa lase sunetul sa porneasca. Intoarce false daca PC-ul nu ne cunoaste inca. */
+  const ONPC = "velvet-pe-pc";
   function viaPc(on) {
     if (on === via) return true;
     if (on) {
       if (!CASA || !homeKey()) { toast("Întâi te recunoaște PC-ul. Apoi apasă din nou.", 5000); sessionStorage.removeItem("casa-cerut"); command("pause"); go("Pc"); return false; }
-      command("pause"); via = true; shownOn = ""; document.body.classList.add("file"); // PC-ul nu porneste nimic singur: canta abia piesa aleasa dupa comutare
+      silence(); via = true; sessionStorage.setItem(ONPC, "1"); shownOn = ""; document.body.classList.add("file"); // PC-ul nu porneste nimic singur: canta abia piesa aleasa dupa comutare
     } else {
-      real(pcUrl("/api/cmd", { c: "pause" }), { method: "POST" }).catch(() => { }); via = false; document.body.classList.toggle("file", isFile()); screen();
+      real(pcUrl("/api/cmd", { c: "pause" }), { method: "POST" }).catch(() => { }); via = false; sessionStorage.removeItem(ONPC); document.body.classList.toggle("file", isFile()); screen();
     }
     place(); setTimeout(refresh, 300); return true;
+  }
+  /** Dupa o reincarcare ramane alegerea dinainte; altfel piesa ar porni in telefon peste cea de pe PC. */
+  async function stillPc() {
+    if (!sessionStorage.getItem(ONPC) || !CASA || !homeKey()) return; silence(); via = true; document.body.classList.add("file"); showListen(label()); place();
+    try { if (!(await real(pcUrl("/api/state"), { signal: AbortSignal.timeout(7000) })).ok) throw 0; }
+    catch { if (!via) return; via = false; sessionStorage.removeItem(ONPC); document.body.classList.toggle("file", isFile()); showListen(label()); place(); toast("PC-ul nu răspunde. Muzica se aude din site.", 5000); }
+    setTimeout(refresh, 0);
   }
   const label = () => !via ? "Din site" : listening ? "În telefon" : "Pe PC";
   /** Unde se aude muzica; se poate schimba oricand. */
@@ -1273,7 +1286,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); stillPc(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
@@ -3431,6 +3444,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Reparat: „Pe PC”", "Când alegi „Pe PC”, telefonul tace de tot. Alegerea rămâne și dacă se reîncarcă pagina.", "site"],
   ["2026-12-27", "Actualizări fără refresh", "Site-ul își ia singur versiunea nouă, când nu cântă muzica și nu scrii nimic. Rămâi pe aceeași pagină.", "site"],
   ["2026-12-27", "Răspunsuri pe loc", "Răspunsul de la suport apare singur, în câteva secunde, fără să reîncarci pagina.", "site"],
   ["2026-12-27", "Răspuns la suport", "Scrii din „Ajutor și suport”, iar răspunsul apare chiar pe site: un card pe Acasă și conversația în același loc.", "site"],
