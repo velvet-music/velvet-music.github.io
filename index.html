@@ -345,6 +345,9 @@
   .playing #aurora { opacity:1; } .playing #aurora i { animation-play-state:running; }
   @keyframes drift { from { transform:translate(-8%,-6%) scale(.9); } to { transform:translate(22%,18%) scale(1.15); } }
 
+  #brandName { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .brand { padding:0 60px; box-sizing:border-box; } #brandLogo { object-fit:cover; } #brandLogo.own { border-radius:50%; }
+  .brandRow { display:flex; align-items:center; gap:12px; } .brandRow img { width:56px; height:56px; flex:none; border-radius:50%; object-fit:cover; background:var(--soft); }
+  .brandRow input { flex:1; min-width:0; height:44px; padding:0 16px; border:0; border-radius:22px; background:var(--soft); color:inherit; font:inherit; font-size:16px; }
   .brand img { animation:beat 1.8s ease-in-out infinite; animation-play-state:paused; }
   .playing .brand img { animation-play-state:running; }
   @keyframes beat { 0%,60%,100% { transform:none; } 15% { transform:scale(1.1) rotate(-3deg); } 32% { transform:scale(1.02) rotate(2deg); } }
@@ -431,7 +434,7 @@
 <audio id="live" preload="none"></audio>
 <input id="filePick" type="file" multiple tabindex="-1" aria-hidden="true" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none">
 <video id="awake" playsinline preload="none" aria-hidden="true" style="position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none"></video>
-<div class="brand">Velvet Music<img src="logo.png" alt=""><button id="uiOpen" aria-label="Personalizează aspectul"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c.900 0 1.500-.700 1.500-1.500 0-.400-.200-.700-.400-1-.200-.300-.400-.600-.400-1 0-.800.700-1.500 1.500-1.500H16a5 5 0 0 0 5-5c0-4.400-4-8-9-8zm-5.500 9a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3-4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm5 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3 4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z"/></svg></button><button id="deskOpen" aria-label="Mod birou"><svg viewBox="0 0 24 24"><path d="M2 5h20v12H2zm2 2v8h16V7zm3 12h10v2H7zM11 8.500h1.500V11.500h2.500V13H11z"/></svg></button></div>
+<div class="brand"><span id="brandName">Velvet Music</span><img id="brandLogo" src="logo.png" alt=""><button id="uiOpen" aria-label="Personalizează aspectul"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c.900 0 1.500-.700 1.500-1.500 0-.400-.200-.700-.400-1-.200-.300-.400-.600-.400-1 0-.800.700-1.500 1.500-1.500H16a5 5 0 0 0 5-5c0-4.400-4-8-9-8zm-5.500 9a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3-4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm5 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3 4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z"/></svg></button><button id="deskOpen" aria-label="Mod birou"><svg viewBox="0 0 24 24"><path d="M2 5h20v12H2zm2 2v8h16V7zm3 12h10v2H7zM11 8.500h1.500V11.500h2.500V13H11z"/></svg></button></div>
 <main id="viewPlayer">
   <header><div id="apps"></div></header>
   <div class="art" id="artBox">
@@ -861,7 +864,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798389208"; let looked = 0;
+  const MADE = "1798389502"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -2270,6 +2273,32 @@ function setLook(change) {
   nav.style.setProperty("--i", Math.max(0, shown.indexOf(view))); nav.classList.toggle("lost", !shown.includes(view));
   clearTimeout(lookTimer); lookTimer = setTimeout(() => api("POST", "/api/look", { body: ui, error: "Aspectul nu a putut fi salvat." }), 500);
 }
+// --- Numele si logoul de sus: alegerea sta doar in browserul acesta ---
+const BRAND = "Velvet Music", LOGO = $("brandLogo").getAttribute("src");
+let brand = {}; try { brand = JSON.parse(localStorage.getItem("brand")) ?? {}; } catch { /* ramane cel obisnuit */ }
+function showBrand() {
+  $("brandName").textContent = brand.name || BRAND; const own = /^data:image\/(png|jpeg|webp);base64,/.test(brand.logo ?? "");
+  $("brandLogo").src = own ? brand.logo : LOGO; $("brandLogo").classList.toggle("own", own); $("brandLogo").hidden = !!brand.bare; document.title = brand.name || "Velvet";
+}
+function setBrand(change) {
+  const next = { ...brand, ...change }; try { localStorage.setItem("brand", JSON.stringify(next)); } catch { toast("Telefonul nu are loc pentru poza asta."); return; }
+  brand = next; showBrand();
+}
+/** Poza se taie patrata si se micsoreaza, ca sa incapa usor. */
+async function takeLogo(file) {
+  try {
+    const link = URL.createObjectURL(file), img = new Image(); img.src = link; await img.decode(); const side = Math.min(img.naturalWidth, img.naturalHeight), c = make("canvas", { width: 256, height: 256 });
+    c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256); URL.revokeObjectURL(link);
+    setBrand({ logo: c.toDataURL("image/png"), bare: false }); showLook(); toast("Logo schimbat");
+  } catch { toast("Nu pot citi poza asta. Alege alta."); }
+}
+function brandGroup() {
+  const name = make("input", { value: brand.name ?? "", placeholder: BRAND, maxLength: 24, autocomplete: "off", enterKeyHint: "done", oninput: e => setBrand({ name: e.target.value.trim() }), onkeydown: e => { if (e.key === "Enter") e.target.blur(); } }); name.setAttribute("aria-label", "Numele de sus");
+  const pick = make("input", { type: "file", accept: "image/*", hidden: true, onchange: e => { if (e.target.files[0]) takeLogo(e.target.files[0]); } }), tag = (text, on, onclick) => { const b = make("button", { textContent: text, className: on ? "on" : "", onclick }); return b; };
+  return make("div", { className: "group" }, make("h3", { textContent: "Numele și logoul de sus" }), make("div", { className: "brandRow" }, make("img", { src: $("brandLogo").src, alt: "Logoul de acum" }), name), pick,
+    make("div", { className: "tags" }, tag("Alege altă poză", false, () => pick.click()), tag("Fără logo", !!brand.bare, () => { setBrand({ bare: !brand.bare }); showLook(); }), tag("Cum era la început", false, () => { setBrand({ name: "", logo: "", bare: false }); showLook(); })));
+}
+showBrand(); for (const id of ["brandName", "brandLogo"]) $(id).onclick = () => $("uiOpen").click();
 function showLook() {
   const top = $("uiSheet").scrollTop;
   const group = (title, ...children) => make("div", { className: "group" }, make("h3", { textContent: title }), ...children);
@@ -2291,7 +2320,7 @@ function showLook() {
   picker.setAttribute("aria-label", "Altă culoare");
   const own = make("label", { className: custom ? "on" : "", title: "Altă culoare" }, icon(PLUS), picker);
   own.style.cssText = custom ? `--c:${ui.color}` : "--c:conic-gradient(#ff6b5a,#facc15,#2fe57f,#38bdf8,#a78bfa,#f472b6,#ff6b5a)";
-  $("uiBody").replaceChildren(
+  $("uiBody").replaceChildren(brandGroup(),
     group("Tematică", choice([["auto", "Automată"], ["normal", "Obișnuită"], ...Object.entries(THEMES).map(([id, t]) => [id, t.name])], ui.theme, theme => setLook({ theme })),
       make("p", { className: "sync", textContent: ui.theme === "auto" ? `Acum: ${THEMES[seasonOn()].name}. Se schimbă singură cu anotimpul, de Revelion și de Halloween.` : "„Automată” se schimbă singură cu anotimpul, de Revelion și de Halloween." })),
     group("Culoare", make("div", { className: "swatches" }, ...Object.entries(COLORS).map(([c, name]) => {
@@ -2306,7 +2335,7 @@ function showLook() {
     group("Meniul de jos", ...order(TABS, ui.tabs, ui.noTabs, (tabs, noTabs) => setLook({ tabs, noTabs }))),
     group("Pagina de pornire", choice(ui.tabs.filter(t => !ui.noTabs.includes(t)).map(t => [t, TABS[t]]), ui.start, start => setLook({ start }))),
     sureButton("danger", "", "Revino la aspectul inițial", () => { coverHue = null; setLook(Object.fromEntries(Object.keys(ui).map(k => [k, undefined]))); }));
-  const chips = $("uiBody").children[6].querySelectorAll(".tags button");
+  const chips = $("uiBody").children[7].querySelectorAll(".tags button");
   Object.keys(CHIPS).forEach((id, i) => { const on = !ui.noChips.includes(id); chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on); chips[i].onclick = () => setLook({ noChips: toggle(ui.noChips, id) }); });
   $("uiSheet").scrollTop = top;
 }
