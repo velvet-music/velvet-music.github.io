@@ -872,7 +872,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798400574"; let looked = 0;
+  const MADE = "1798400832"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1200,7 +1200,7 @@ const away = (() => {
   const device = () => (/iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "calculator") + ", " + (navigator.userAgent.match(/(CriOS|FxiOS|EdgiOS|Edg|OPR|Firefox|Chrome|Version)\/\d+/)?.[0].replace("CriOS", "Chrome").replace("Version", "Safari") ?? "alt browser") + ", versiunea " + (+MADE ? new Date(MADE * 1000).toLocaleString("ro", { dateStyle: "short", timeStyle: "short" }) : "?");
   async function report(kind, text = "", contact = "") {
     if (!RELAY) return false;
-    try { return (await real(RELAY, { method: "POST", body: JSON.stringify({ kind, text, contact, from: device() }), signal: AbortSignal.timeout(12000) })).ok; } catch { return false; }
+    try { const r = await real(RELAY, { method: "POST", body: JSON.stringify({ kind, text, contact, from: device() }), signal: AbortSignal.timeout(12000) }); return r.ok && (await r.text() || "trimis"); } catch { return false; }
   }
   /** O singura data in fiecare browser; cine foloseste deja site-ul nu e anuntat ca nou, iar developerul deloc. */
   async function greet(kind) {
@@ -1209,14 +1209,36 @@ const away = (() => {
     if (await report(kind)) keep(MET, { ...read(MET, {}), [kind]: 1 });
   }
   function tellError(text) { if (devOn || errorsSent >= 3 || /^Script error|ResizeObserver|extension:/i.test(text)) return; errorsSent++; report("eroare", text.replace(/([?#])\S*/g, "$1…")); }
+  // --- Raspunsurile la suport: site-ul tine minte biletul fiecarui mesaj si intreaba releul daca a venit ceva. ---
+  const TICKETS = "velvet-suport", answerBox = document.createElement("div"); let ticketsAt = 0;
+  const tickets = () => { const list = read(TICKETS, []); return Array.isArray(list) ? list : []; };
+  function showAnswers() {
+    const fresh = tickets().some(t => t.answers.length > t.seen);
+    answerBox.replaceChildren(...(fresh ? [make("button", { className: "choice", onclick: help }, make("b", { textContent: "💬", style: "font-size:26px;line-height:1" }), make("span", {}, "Ai un răspuns de la suport", make("small", { textContent: "Apasă ca să-l citești" })))] : []));
+  }
+  async function askAnswers() {
+    if (!RELAY || document.hidden || Date.now() - ticketsAt < 55000) return; ticketsAt = Date.now(); let news = false;
+    for (const t of tickets().filter(t => Date.now() - t.at < 30 * DAY).slice(0, 5)) try {
+      const r = await real(RELAY + "/vezi/" + t.id + "/" + t.key, { signal: AbortSignal.timeout(10000) }); if (r.status === 404) { keep(TICKETS, tickets().filter(x => x.id !== t.id)); continue; }
+      const got = r.ok ? await r.json() : null; if (!Array.isArray(got) || got.length <= t.answers.length) continue;
+      keep(TICKETS, tickets().map(x => x.id === t.id ? { ...x, answers: got.map(String) } : x)); news = true;
+    } catch { /* mai intreaba peste un minut */ }
+    if (news) { showAnswers(); toast("Ai un răspuns de la suport", 6000); }
+  }
+  function ticketList() {
+    const list = tickets(); if (!list.length) return []; keep(TICKETS, list.map(t => ({ ...t, seen: t.answers.length }))); showAnswers();
+    const bubble = (text, mine) => make("p", { textContent: text, style: "margin:6px 0;padding:10px 14px;border-radius:14px;white-space:pre-line;overflow-wrap:anywhere;background:" + (mine ? "var(--soft)" : "var(--green);color:var(--ink)") });
+    return [make("h3", { textContent: "Mesajele tale" }), ...list.slice(0, 5).flatMap(t => [bubble(t.text, true), ...(t.answers.length ? t.answers.map(a => bubble(a)) : [make("p", { className: "sync", textContent: "Trimis. Răspunsul apare aici." })])])];
+  }
   function help() {
-    const text = make("textarea", { placeholder: "Scrie ce nu merge sau ce idee ai", maxLength: 1500 }), contact = make("input", { placeholder: "Discord sau email, dacă vrei răspuns", maxLength: 100, autocomplete: "off", style: "display:block;width:100%;height:48px;margin:10px 0;padding:0 16px;border:0;border-radius:24px;background:var(--soft);color:inherit;font:inherit;font-size:16px;box-sizing:border-box" }), said = make("p", { className: "sync", role: "alert" });
+    const text = make("textarea", { placeholder: "Scrie ce nu merge sau ce idee ai", maxLength: 1500 }), contact = make("input", { placeholder: "Discord sau email (opțional)", maxLength: 100, autocomplete: "off", style: "display:block;width:100%;height:48px;margin:10px 0;padding:0 16px;border:0;border-radius:24px;background:var(--soft);color:inherit;font:inherit;font-size:16px;box-sizing:border-box" }), said = make("p", { className: "sync", role: "alert" });
     text.setAttribute("aria-label", "Mesajul tău"); contact.setAttribute("aria-label", "Unde îți răspundem (opțional)");
     const go = make("button", { className: "main", textContent: "Trimite", onclick: async () => {
       if (text.value.trim().length < 5) { said.textContent = "Scrie câteva cuvinte."; text.focus(); return; } if (Date.now() - helpAt < 30000) { said.textContent = "Ai trimis deja un mesaj. Așteaptă puțin."; return; }
-      go.disabled = true; said.textContent = "Trimit…"; const ok = await report("suport", text.value.trim(), contact.value.trim()); go.disabled = false; if (!ok) { said.textContent = "Mesajul nu a plecat. Verifică internetul și încearcă din nou."; return; } helpAt = Date.now(); $("keysSheet").close(); toast("Mesaj trimis. Mulțumim!"); } });
+      go.disabled = true; said.textContent = "Trimit…"; const ok = await report("suport", text.value.trim(), contact.value.trim()); go.disabled = false; if (!ok) { said.textContent = "Mesajul nu a plecat. Verifică internetul și încearcă din nou."; return; } helpAt = Date.now(); let t = null; try { t = JSON.parse(ok); } catch { /* releul vechi */ }
+      if (t?.id && t.key) keep(TICKETS, [{ id: String(t.id), key: String(t.key), text: text.value.trim(), at: Date.now(), answers: [], seen: 0 }, ...tickets()].slice(0, 10)); $("keysSheet").close(); toast("Mesaj trimis. Răspunsul apare aici, pe site."); } });
     const faq = (q, a) => make("details", {}, make("summary", { textContent: q, style: "padding:10px 0;font-weight:600;cursor:pointer" }), make("p", { className: "sync", textContent: a }));
-    $("keysTitle").textContent = "Ajutor și suport"; $("keysBody").replaceChildren(
+    $("keysTitle").textContent = "Ajutor și suport"; $("keysBody").replaceChildren(...ticketList(),
       faq("Muzica se oprește când blochez telefonul", "YouTube nu lasă muzica să meargă pe un site cu ecranul blocat. Folosește „Ecran negru” din player sau „Deschide în Spotify”."), faq("Google spune că aplicația nu e verificată", "La conectarea cu YouTube apasă Avansat, apoi Accesează Velvet Music. Site-ul poate doar să citească playlisturile."),
       faq("Căutarea nu mai merge", "Căutările gratuite sunt împărțite de toți și se pot termina. Revin a doua zi. Playlisturile și topurile merg în continuare."), faq("Pagina PC nu se conectează", "Pe PC trebuie să fie pornit programul Velvet, iar telefonul să fie pe același Wi-Fi."),
       make("h3", { textContent: "Scrie-ne" }), text, contact, make("p", { className: "sync", textContent: "Trimitem mesajul, contactul dacă îl scrii, tipul telefonului și browserul. Nu scrie parole." }), make("div", { className: "actions" }, go), said);
@@ -1228,7 +1250,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); showAnswers(); askAnswers(); setInterval(askAnswers, 60000); document.addEventListener("visibilitychange", askAnswers); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
@@ -1279,7 +1301,7 @@ const away = (() => {
   }
   const thumb = id => id === "cont" ? acc?.photo : files.has(id) ? files.get(id).cover : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
   const section = rows => [make("h3", { textContent: "Fișierele mele" }), make("p", { className: "sync", textContent: "Piese pe care le ai în telefon. Cântă fără videoclip, fără reclame și fără internet." }), ...rows, make("div", { className: "actions" }, make("button", { textContent: "Adaugă piese din telefon", onclick: () => $("musicPick").click() }))];
-  return { account, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
+  return { account, answerBox, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
 })();
 </script>
 <script>
@@ -3386,6 +3408,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-27", "Răspuns la suport", "Scrii din „Ajutor și suport”, iar răspunsul apare chiar pe site: un card pe Acasă și conversația în același loc.", "site"],
   ["2026-12-27", "Versuri", "Apasă „Versuri” în player. Textul merge odată cu piesa, iar dacă atingi un vers, muzica sare acolo.", ""],
   ["2026-12-27", "Ajutor și suport", "Ceva nu merge sau ai o idee? Apasă paleta de sus, apoi „Ajutor și suport”, și scrie-ne.", "site"],
   ["2026-12-27", "Economie de baterie", "Din paleta de sus: ecran negru singur după un minut și ecranul se poate stinge când nu cântă nimic.", "site"],
@@ -3509,7 +3532,7 @@ function showHome(h) {
   if (h.artists.length) parts.push(head("Artiști de top"), make("div", { className: "shelf artists" }, ...h.artists.map(a =>
     card(a, () => { $("query").value = a.title; go("Search"); $("searchForm").requestSubmit(); }))));
   if (h.charts.length) parts.push(head("Topuri România"), cards(h.charts));
-  $("viewHome").replaceChildren(newsBox, weatherBox, ...parts);
+  $("viewHome").replaceChildren(away.answerBox, newsBox, weatherBox, ...parts);
 }
 showNews(); showWeather(); loadWeather(); setInterval(() => { if (!document.hidden) loadWeather(); }, 60000);
 // Site-ul „Velvet oriunde” deschide direct o sectiune: #pc sau #pc-mixer.
