@@ -252,7 +252,9 @@
   #deskTime { text-align:center; transition:transform 3s; }
   #clock { font-size:min(27vw,17vh,190px); line-height:1; font-weight:800; letter-spacing:-.04em; color:var(--green); font-variant-numeric:tabular-nums; }
   #date { color:var(--dim); font-size:18px; margin-top:4px; }
-  #deskSky { color:var(--dim); font-size:16px; min-height:1.3em; } #date::first-letter { text-transform:uppercase; }
+  #deskSky { color:var(--dim); font-size:16px; min-height:1.3em; } #night { animation:none !important; transform:none !important; translate:none; display:none; position:fixed; inset:0; width:100vw; height:100vh; height:100lvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#000; color:#777; touch-action:manipulation; user-select:none; -webkit-user-select:none; } #night[open] { display:block; } #night::backdrop { background:#000; animation:none !important; opacity:1; }
+  #night div { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; opacity:0; transition:opacity .6s; } #night.lit div { opacity:1; } #night b { font-size:56px; } #night small { font-size:14px; }
+  body.night canvas { display:none; } body.night :not(#night *) { animation-play-state:paused; } #date::first-letter { text-transform:uppercase; }
   #deskNext { color:var(--dim); font-size:15px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:1.35em; }
   #deskNext.say { color:var(--green); font-weight:600; }
   #deskArtBox { width:100%; height:100%; min-height:0; container-type:size; display:grid; place-items:center; }
@@ -865,7 +867,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: browserul o poate tine minte vreo 10 minute dupa o publicare ---
-  const MADE = "1798389892"; let looked = 0;
+  const MADE = "1798390523"; let looked = 0;
   async function renew() {
     if (Date.now() - looked < 300000 || want || via || location.hash) return; looked = Date.now();
     try { const made = (await (await real(here(), { cache: "no-cache", signal: AbortSignal.timeout(15000) })).text()).match(/const MADE = "(\d+)"/)?.[1]; if (made && +made > +MADE && !want && !via && !bringing && sessionStorage.getItem("innoit") !== made) { sessionStorage.setItem("innoit", made); location.reload(); } } catch { /* fara internet */ }
@@ -1079,14 +1081,34 @@ const away = (() => {
 
   /** Dupa ce pagina e gata. */
   function begin() {
+    nightReady();
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
     const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } receive(); signedIn(); paired(); shared(); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
-  // --- Ecran aprins in modul birou, si cautare cu vocea unde browserul o are ---
-  let lamp = null, lampOn = false;
-  async function wake(on) { lampOn = on; try { if (!on) { await lamp?.release(); lamp = null; } else if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request("screen"); if (!lampOn) { await lamp?.release(); lamp = null; } } catch { /* telefonul nu permite */ } }
+  // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
+  let lamp = null, lampAsk = false;
+  async function wake() {
+    if (document.hidden || lampAsk || lamp && !lamp.released) return; lampAsk = true;
+    try { lamp = await navigator.wakeLock?.request("screen"); } catch { /* mai incearca la urmatoarea atingere */ } lampAsk = false;
+  }
+  // --- Ecran negru: muzica merge mai departe, telefonul consuma mai putin, iar atingerile din buzunar nu apasa nimic ---
+  const MOON = "M20.400 14.600A8.500 8.500 0 0 1 9.400 3.600 8.500 8.500 0 1 0 20.400 14.600z"; let night, nightTap = 0, nightHint;
+  function nightShow() {
+    night.querySelector("b").textContent = new Date().toLocaleTimeString("ro", { hour: "2-digit", minute: "2-digit" }); night.querySelector("span").textContent = track?.title ?? "";
+    night.classList.add("lit"); clearTimeout(nightHint); nightHint = setTimeout(() => night.classList.remove("lit"), 2500);
+  }
+  function nightOn() { if (night.open) return; nightTap = 0; night.showModal(); document.body.classList.add("night"); nightShow(); wake(); }
+  function nightReady() {
+    night = make("dialog", { id: "night" });
+    night.setAttribute("aria-label", "Ecran negru"); night.append(make("div", {}, make("b"), make("span"), make("small", { textContent: "Atinge de două ori ca să revii" })));
+    night.onclick = () => { const now = Date.now(); if (now - nightTap < 450) night.close(); else { nightTap = now; nightShow(); } };
+    night.onclose = () => { clearTimeout(nightHint); document.body.classList.remove("night"); };
+    document.body.append(night); const small = make("button", { id: "miniNight", onclick: nightOn }, icon(MOON)); small.setAttribute("aria-label", "Ecran negru"); $("miniToggle").before(small);
+    $("listen").after(make("button", { id: "nightOpen", onclick: nightOn }, icon(MOON), make("span", { textContent: "Ecran negru" })));
+    wake(); setInterval(wake, 5000); document.addEventListener("visibilitychange", wake); document.addEventListener("click", wake, true);
+  }
   const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition; let hears = null;
   function listen() {
     if (hears) { hears.stop(); return; } hears = new Speech(); hears.lang = "ro-RO"; $("mic").classList.add("on"); toast("Te ascult…", 8000);
@@ -2087,13 +2109,14 @@ $("sceneSheet").onclick = e => { if (e.target === $("sceneSheet")) $("sceneSheet
 // --- Panoul de sunete: se apasa pe telefon, se aude pe PC ---
 const soundBox = make("div"); let soundAt = 0;
 async function loadSounds(fresh) {
-  if (!fresh && Date.now() - soundAt < 60000) return; soundAt = Date.now();
-  const r = await fetch(url("/api/pc/sounds"), { signal: AbortSignal.timeout(8000) }).catch(() => null); if (!r?.ok) { soundAt = 0; return; } const list = await r.json(), mine = list.filter(s => s.own);
+  if (!fresh && Date.now() - soundAt < 8000) return; soundAt = Date.now();
+  const r = await fetch(url("/api/pc/sounds"), { signal: AbortSignal.timeout(8000) }).catch(() => null); if (!r?.ok) { soundAt = 0; return; } const list = await r.json(), mine = list.filter(s => s.own), link = await fetch(url("/api/pc/sounds/link"), { signal: AbortSignal.timeout(8000) }).then(r => r.json()).catch(() => ({}));
   soundBox.replaceChildren(make("div", { className: "tags" }, ...list.map(s => make("button", { textContent: s.name, onclick: async e => {
     const b = e.currentTarget; move(b, [{ transform: "scale(.92)" }, { transform: "none" }], 200); await api("POST", "/api/pc/sounds/play", { query: { id: s.id }, error: "PC-ul nu a putut reda sunetul." }); } }))),
     make("div", { className: "actions" }, make("button", { textContent: "Oprește sunetul", onclick: () => api("POST", "/api/pc/sounds/stop") }), make("button", { textContent: "Adaugă sunet", onclick: () => { $("soundPick").value = ""; $("soundPick").click(); } })),
     ...(mine.length ? [make("div", { className: "actions" }, make("button", { textContent: "Șterge un sunet", onclick: () => dropSound(mine) }))] : []),
-    make("p", { className: "sync", textContent: "Se aud în boxele sau căștile PC-ului. Poți adăuga ale tale, din telefon: primele 20 de secunde." }));
+    make("p", { className: "sync", textContent: "Se aud în boxele sau căștile PC-ului. Poți adăuga ale tale, din telefon: primele 20 de secunde." }),
+    ...(link.cable ? [make("p", { className: "sync", textContent: link.live ? "Discord: legat. Se aud și la prieteni." : "Discord: încă nu ascultă. Intră pe un canal vocal și alege la Setări → Voce și video → Dispozitiv de intrare „CABLE Output”, cu reducerea zgomotului pe „Fără”." })] : []));
 }
 function dropSound(mine) {
   $("keysTitle").textContent = "Șterge un sunet"; $("keysBody").replaceChildren(...mine.map(s => sureButton("choice", MINUS, s.name, async () => { if (await api("DELETE", "/api/pc/sounds", { query: { id: s.id } })) { $("keysSheet").close(); toast("Sunet șters"); loadSounds(true); } }))); $("keysSheet").showModal();
