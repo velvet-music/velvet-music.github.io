@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Velvet">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://*.duckdns.org:8767 https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com https://*.duckdns.org:8767; connect-src https:; media-src blob: https://*.duckdns.org:8767 https://audio-ssl.itunes.apple.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://*.duckdns.org:8767 https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com https://*.duckdns.org:8767; connect-src https:; media-src blob: https://*.duckdns.org:8767 https://audio-ssl.itunes.apple.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -412,6 +412,7 @@
   .funBars { display:flex; gap:4px; } .funBars i { flex:1; height:4px; border-radius:2px; background:var(--soft); } .funBars i.on { background:var(--green); } .funPage { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px 0; min-height:200px; text-align:center; } .funPage strong { font-size:38px; line-height:1.15; max-width:100%; overflow-wrap:anywhere; } .funPage small { color:var(--dim); font-size:16px; } .funPage p { margin:0; } .funArt { width:min(56vw,240px); aspect-ratio:1; object-fit:cover; border-radius:18px; } .funPoster { height:min(54dvh,520px); aspect-ratio:9/16; border-radius:14px; background:var(--soft); } .funPage .actions, .funPage .tags { width:100%; margin:0; }
   #fun button:disabled { opacity:.55; } #fun .choice.on:disabled, #fun .choice.off:disabled, #fun .vote:disabled { opacity:1; } .funTop { display:flex; justify-content:space-between; font-weight:600; } .funTime { height:6px; margin:10px 0; border-radius:3px; background:var(--soft); overflow:hidden; } .funTime i { display:block; width:100%; height:100%; background:var(--green); } .funSaid { min-height:24px; text-align:center; font-weight:600; }
   .feat { display:flex; gap:14px; align-items:center; padding:12px 0; } .feat > b { width:36px; text-align:center; font-size:26px; } .feat > div { flex:1; min-width:0; } .feat span { font-weight:600; } .feat small { display:block; color:var(--dim); } .feat i, .vote i { display:block; height:4px; margin-top:6px; border-radius:2px; background:var(--green); } .faces { display:flex; gap:8px; margin:12px 0; } .faces button { flex:1; height:48px; border-radius:24px; background:var(--soft); font-size:22px; }
+  .scanView { display:block; width:100%; max-height:52dvh; aspect-ratio:1; object-fit:cover; border-radius:18px; background:#000; }
   #roomOpen { flex:none; height:40px; padding:0 16px; border-radius:20px; background:var(--green); color:var(--ink); font-size:14px; font-weight:600; white-space:nowrap; } #roomOpen[hidden] { display:none; } .fly { position:fixed; z-index:95; bottom:120px; font-size:44px; pointer-events:none; animation:fly 2.5s ease-out forwards; } @keyframes fly { to { transform:translateY(-55vh); opacity:0; } } @media (prefers-reduced-motion:reduce) { .fly { animation:none; } }
   #deskMic, #lock, #ytm, body:not(.speech) #mic, .ios .vol, .ios #deskQuieter, .ios #deskLouder { display:none !important; } #viewPc a.button { margin:4px 0 14px; }
 </style>
@@ -891,7 +892,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798469091"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798469587"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1068,13 +1069,13 @@ const away = (() => {
   async function pc() {
     clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
     const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: pc });
-    if (!CASA || !homeKey()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, scanează o dată codul QR din Velvet cu browserul acesta, apoi conectează. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: pair }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
+    if (!CASA || !homeKey()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, apasă „Conectează PC-ul” și scanează codul QR din Velvet. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
     pcNote("Caut PC-ul…"); try { await real(CASA + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(6000) }); }
     catch { if (turn === pcTry && !box.hidden) pcNote("Nu găsesc PC-ul. Merge doar pe internetul de acasă, cu PC-ul pornit.", again()); return; }
     if (turn !== pcTry || box.hidden) return;
     pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" });
     box.classList.add("framed"); box.replaceChildren(frame);
-    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; pcNote("PC-ul nu a deschis pagina. Încearcă din nou sau conectează-l iar.", again(), make("button", { textContent: "Conectează PC-ul", onclick: pair })); }, 9000);
+    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; pcNote("PC-ul nu a deschis pagina. Încearcă din nou sau conectează-l iar.", again(), make("button", { textContent: "Conectează PC-ul", onclick: scan })); }, 9000);
   }
   // --- Muzica prin PC: o canta Velvet de acasa, iar sunetul vine aici ca flux. Cautarea si listele raman ale site-ului. ---
   const pcUrl = (path, extra = {}) => CASA + path + "?" + new URLSearchParams({ ...extra, k: homeKey() });
@@ -1582,6 +1583,36 @@ const away = (() => {
     document.body.append(fun); fun.onclose = () => funClose(null); fun.onclick = e => { if (e.target === fun) fun.close(); }; await filesReady; funShow(); dared(); addEventListener("hashchange", () => { dared(); invited(); }); feats(); setInterval(() => { if (!document.hidden) feats(); }, 60000); setInterval(roomTick, 1000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) funShow(); }); await relayAsk(); funShow(); invited();
     let was = null; try { was = JSON.parse(sessionStorage.getItem(ROOM)); } catch { /* fara camera */ } if (relay.db && !room && was?.code) { if (was.key) roomEnter(was.code, was.key); else { sessionStorage.removeItem(ROOM); if (!fun.open) together(was.code); } }
+  }
+
+  // --- Scanarea codului QR din Velvet, direct in site. Imaginea se citeste in telefon si nu pleaca nicaieri. ---
+  let reader = null;
+  const qrReader = () => reader ??= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "qr.js"; s.onload = () => window.jsQR ? ok(window.jsQR) : no(new Error("qr")); s.onerror = () => { s.remove(); no(new Error("qr")); }; document.head.append(s); }).catch(e => { reader = null; throw e; });
+  /** Codul din fereastra Velvet: http://adresa-de-acasa:8765/?k=cheia&g=numele public. Orice altceva e refuzat. */
+  function qrVelvet(words) {
+    let u; try { u = new URL(words); } catch { return null; } const k = u.searchParams.get("k") ?? "", g = u.searchParams.get("g") ?? "";
+    return u.protocol === "http:" && u.pathname === "/" && /(\.local|^10(\.\d+){3}|^192\.168(\.\d+){2}|^172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/.test(u.hostname) && /^[0-9a-f]{32}$/.test(k) ? { key: k, host: goodHost(g) ? g : "", link: u.href } : null;
+  }
+  async function scan() {
+    let stream = null, off = false, busy = false, timer = 0, toldAt = 0; funClose(() => { off = true; clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); });
+    const video = make("video", { muted: true, playsInline: true, autoplay: true, className: "scanView" }), said = make("p", { className: "funSaid", role: "status", textContent: "Pornesc camera…" }), canvas = make("canvas"), g = canvas.getContext("2d", { willReadFrequently: true }); video.setAttribute("aria-label", "Imaginea camerei");
+    const look = async (from, w, h, most) => { const jsQR = await qrReader(), s = Math.min(1, most / Math.max(w, h)); canvas.width = Math.round(w * s); canvas.height = Math.round(h * s); g.drawImage(from, 0, 0, canvas.width, canvas.height); return jsQR(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" })?.data ?? ""; };
+    const got = words => {
+      if (off || !words) return false; const c = qrVelvet(words); if (!c) { if (Date.now() - toldAt > 2500) { toldAt = Date.now(); said.textContent = "Ăsta nu e codul din Velvet. Caută-l în fereastra Velvet de pe PC."; } return false; }
+      if (!c.host) { funClose(null); video.remove(); said.textContent = "Am citit codul, dar PC-ul acesta nu are încă adresă pentru site. Îl poți controla din pagina lui, pe același Wi-Fi."; foot.replaceChildren(actions(button("Deschide pagina PC-ului", () => { location.href = c.link; }, true), button("Scanează din nou", scan))); return true; }
+      keep(HOMEKEY, c.key); keep(HOMEHOST, c.host); CASA = "https://" + c.host + ":8767"; navigator.vibrate?.(60); fun.close(); toast("Cod citit. Conectez PC-ul…"); pcTry++; $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(); go("Pc"); pc(); return true;
+    };
+    const photo = make("input", { type: "file", accept: "image/*", hidden: true, onchange: async () => {
+      const file = photo.files[0]; photo.value = ""; if (!file) return; said.textContent = "Citesc poza…";
+      try { const img = await createImageBitmap(file); let words = ""; for (const most of [900, 1600, 500]) if (words ||= await look(img, img.width, img.height, most)) break; if (!words) said.textContent = "Nu văd un cod QR în poză. Fă una mai de aproape."; else got(words); } catch { said.textContent = "Poza nu s-a putut citi. Încearcă alta."; } } });
+    const foot = make("div", {}, photo, actions(button("Fă sau alege o poză", () => photo.click()), button("Leagă fără cod", pair)), note("„Leagă fără cod” merge dacă ai mai deschis Velvet în browserul acesta. Imaginea camerei nu pleacă din telefon."));
+    funOpen("Conectează PC-ul", make("p", { textContent: "Pe PC, dă dublu clic pe iconița Velvet de lângă ceas. Apoi îndreaptă camera spre codul QR. Telefonul trebuie să fie pe același Wi-Fi." }), video, said, foot);
+    const none = why => { if (off) return; video.remove(); said.textContent = why; };
+    if (!navigator.mediaDevices?.getUserMedia) { none("Browserul acesta nu dă voie la cameră. Fă o poză codului."); return; }
+    try { const [cam] = await Promise.all([navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } }).then(s => { if (off) s.getTracks().forEach(t => t.stop()); return stream = s; }), qrReader()]); if (off) return; video.srcObject = cam; await video.play().catch(() => { }); }
+    catch (e) { stream?.getTracks().forEach(t => t.stop()); none(e.message === "qr" ? "Cititorul de coduri nu s-a încărcat. Verifică internetul și încearcă din nou." : e.name === "NotAllowedError" ? "Nu ai dat voie la cameră. Permite-o din setările browserului sau fă o poză codului." : "Camera nu a pornit. Poți face o poză codului."); return; }
+    said.textContent = "Caut codul…"; let turn = 0;
+    timer = setInterval(async () => { if (off || busy || !video.videoWidth) return; busy = true; try { if (got(await look(video, video.videoWidth, video.videoHeight, turn++ % 2 ? 960 : 640))) clearInterval(timer); } catch { /* cadrul urmator */ } finally { busy = false; } }, 160);
   }
 
   return { account, funBox, answerBox, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
@@ -3731,6 +3762,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-28", "Scanezi codul PC-ului din site", "La PC, apasă „Conectează PC-ul” și îndreaptă camera spre codul QR din Velvet.", "site"],
   ["2026-12-28", "Luna ta în muzică", "Minutele, artistul și piesa lunii, cu o poză gata de trimis. Pe Acasă, la „Pentru tine”.", "site"],
   ["2026-12-28", "Ghicește piesa", "Cinci mostre, patru variante, puncte pentru viteză. Poți provoca un prieten prin link.", "site"],
   ["2026-12-28", "Realizări și capsula timpului", "Câștigi insigne pe măsură ce asculți și revezi ce ascultai acum o săptămână, o lună sau un an.", "site"],
