@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Velvet">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://*.duckdns.org:8767 https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com https://*.duckdns.org:8767; connect-src https:; media-src blob: https://*.duckdns.org:8767; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://*.duckdns.org:8767 https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com https://*.duckdns.org:8767; connect-src https:; media-src blob: https://*.duckdns.org:8767 https://audio-ssl.itunes.apple.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -408,6 +408,11 @@
   /* Velvet oriunde */
   #video { position:fixed; z-index:60; overflow:hidden; border-radius:16px; background:#000; box-shadow:0 0 0 2px #fff,0 10px 40px #0008; } #video iframe { display:block; width:100%; height:100%; border:0; }
   .chipbar #phone { order:-1; } #listen { background:var(--green) !important; color:var(--ink) !important; } #viewPc.framed:not([hidden]) { padding:0; overflow:hidden; display:flex; } #viewPc iframe { flex:1; width:100%; border:0; background:none; color-scheme:normal; } .docked .page { padding-bottom:216px; } .away:not(.file) #art { width:min(100cqw,100cqh); height:min(100cqw,100cqh); max-height:none; aspect-ratio:auto; object-fit:cover; border:0; box-shadow:none; filter:blur(26px) saturate(1.3); opacity:.75; }
+  #fun { height:92dvh; max-height:92dvh; } .funHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } #fun .funHead h2 { margin:0; } .funX { width:44px; height:44px; border-radius:22px; background:var(--soft); display:grid; place-items:center; } .funX svg { width:22px; height:22px; }
+  .funBars { display:flex; gap:4px; } .funBars i { flex:1; height:4px; border-radius:2px; background:var(--soft); } .funBars i.on { background:var(--green); } .funPage { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px 0; min-height:200px; text-align:center; } .funPage strong { font-size:38px; line-height:1.15; max-width:100%; overflow-wrap:anywhere; } .funPage small { color:var(--dim); font-size:16px; } .funPage p { margin:0; } .funArt { width:min(56vw,240px); aspect-ratio:1; object-fit:cover; border-radius:18px; } .funPoster { height:min(54dvh,520px); aspect-ratio:9/16; border-radius:14px; background:var(--soft); } .funPage .actions, .funPage .tags { width:100%; margin:0; }
+  #fun button:disabled { opacity:.55; } #fun .choice.on:disabled, #fun .choice.off:disabled, #fun .vote:disabled { opacity:1; } .funTop { display:flex; justify-content:space-between; font-weight:600; } .funTime { height:6px; margin:10px 0; border-radius:3px; background:var(--soft); overflow:hidden; } .funTime i { display:block; width:100%; height:100%; background:var(--green); } .funSaid { min-height:24px; text-align:center; font-weight:600; }
+  .feat { display:flex; gap:14px; align-items:center; padding:12px 0; } .feat > b { width:36px; text-align:center; font-size:26px; } .feat > div { flex:1; min-width:0; } .feat span { font-weight:600; } .feat small { display:block; color:var(--dim); } .feat i, .vote i { display:block; height:4px; margin-top:6px; border-radius:2px; background:var(--green); } .faces { display:flex; gap:8px; margin:12px 0; } .faces button { flex:1; height:48px; border-radius:24px; background:var(--soft); font-size:22px; }
+  #roomOpen { flex:none; height:40px; padding:0 16px; border-radius:20px; background:var(--green); color:var(--ink); font-size:14px; font-weight:600; white-space:nowrap; } #roomOpen[hidden] { display:none; } .fly { position:fixed; z-index:95; bottom:120px; font-size:44px; pointer-events:none; animation:fly 2.5s ease-out forwards; } @keyframes fly { to { transform:translateY(-55vh); opacity:0; } } @media (prefers-reduced-motion:reduce) { .fly { animation:none; } }
   #deskMic, #lock, #ytm, body:not(.speech) #mic, .ios .vol, .ios #deskQuieter, .ios #deskLouder { display:none !important; } #viewPc a.button { margin:4px 0 14px; }
 </style>
 </head>
@@ -886,7 +891,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798404013"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798469091"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1200,7 +1205,7 @@ const away = (() => {
   const devList = rows => rows.length ? rows.map(([n, v]) => make("div", { className: "place" }, make("b", { textContent: n, style: "font-size:14px;overflow-wrap:anywhere" }), make("span", { textContent: v }))) : [make("p", { className: "sync", textContent: "Nimic încă." })];
   const devStore = () => Object.keys(localStorage).map(k => [k, localStorage.getItem(k).length]).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n > 1023 ? Math.round(n / 1024) + " KB" : n + " B"]);
   // Copia nu contine chei, contul, legatura cu PC-ul sau logarea.
-  const COPIED = [STORE, MINE, LINKED, LOOKS, "brand", "oras"];
+  const COPIED = [STORE, MINE, LINKED, LOOKS, "velvet-realizari", "velvet-joc", "brand", "oras"];
   function devSave() {
     const data = {}; for (const k of COPIED) { const v = localStorage.getItem(k); if (v !== null) data[k] = v; }
     const u = URL.createObjectURL(new Blob([JSON.stringify({ velvet: 1, at: new Date().toISOString(), data })], { type: "application/json" })), a = make("a", { href: u, download: "velvet-copie-" + new Date().toISOString().slice(0, 10) + ".json" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast("Copie salvată, fără chei");
@@ -1289,7 +1294,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); stillPc(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); if (firstTime) { try { localStorage.setItem("noutati", newsId(NEWS[0])); } catch { /* fara memorie */ } showNews(); } if (firstTime && !location.hash) setTimeout(() => { if (!document.querySelector("dialog[open]")) guide(); }, 1200); showAnswers(); askAnswers(true); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); stillPc(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); if (firstTime) { try { localStorage.setItem("noutati", newsId(NEWS[0])); } catch { /* fara memorie */ } showNews(); } if (firstTime && !location.hash) setTimeout(() => { if (!document.querySelector("dialog[open]")) guide(); }, 1200); showAnswers(); askAnswers(true); funBegin().catch(slip); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
@@ -1361,7 +1366,225 @@ const away = (() => {
   }
   const thumb = id => id === "cont" ? acc?.photo : files.has(id) ? files.get(id).cover : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
   const section = rows => [make("h3", { textContent: "Fișierele mele" }), make("p", { className: "sync", textContent: "Piese pe care le ai în telefon. Cântă fără videoclip, fără reclame și fără internet." }), ...rows, make("div", { className: "actions" }, make("button", { textContent: "Adaugă piese din telefon", onclick: () => $("musicPick").click() }))];
-  return { account, answerBox, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
+  // --- Distractie: recapitularea lunii, joc, camere, realizari, capsula timpului, voturi. Inclus in motor.js de fa.pl. ---
+  const funBox = document.createElement("div"), fun = document.createElement("dialog"), FEATS = "velvet-realizari", GAME = "velvet-joc", VOTED = "velvet-voturi", ME = "velvet-om"; fun.id = "fun"; let funEnd = null;
+  const missing = id => /^mp3-/.test(id) && !files.has(id), pct = n => Math.max(0, Math.min(100, Math.round(n * 100))), ofRo = (n, one, many) => n === 1 ? "1 " + one : n === 0 || n % 100 > 0 && n % 100 < 20 ? `${n} ${many}` : `${n} de ${many}`;
+  const button = (text, onclick, main) => make("button", { textContent: text, onclick, className: main ? "main" : "" }), actions = (...x) => make("div", { className: "actions" }, ...x.filter(Boolean)), note = text => make("p", { className: "sync", textContent: text });
+  function funOpen(title, ...inside) {
+    const close = make("button", { className: "funX", onclick: () => fun.close() }, icon(MINUS)); close.setAttribute("aria-label", "Închide"); fun.setAttribute("aria-label", title);
+    fun.replaceChildren(make("div", { className: "funHead" }, make("h2", { textContent: title }), close), ...inside); if (!fun.open) fun.showModal(); fun.scrollTop = 0;
+  }
+  function funClose(run) { const old = funEnd; funEnd = null; old?.(); funEnd = run; }
+  async function sendOut(title, words, link) {
+    if (navigator.share) try { await navigator.share({ title, text: words, url: link }); return; } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(link); toast("Link copiat"); } catch { prompt("Copiază linkul:", link); }
+  }
+
+  // --- Recapitularea lunii: totul se socoteste in telefon, din istoricul de aici ---
+  const monthOf = t => dayOf(t).slice(0, 7), monthName = m => new Date(m + "-15T12:00").toLocaleDateString("ro", { month: "long", year: "numeric" });
+  function recapOf(m) {
+    const log = mine.log.filter(x => monthOf(x.at) === m), days = new Map(), hours = Array(24).fill(0); let seconds = 0;
+    for (const x of log) { seconds += x.seconds; days.set(dayOf(x.at), (days.get(dayOf(x.at)) ?? 0) + x.seconds); hours[new Date(x.at).getHours()] += x.seconds; }
+    const songs = tally(log, x => x.id), artists = tally(log, x => x.artist), part = (a, b) => hours.slice(a, b).reduce((n, x) => n + x, 0);
+    const when = [["noaptea", part(0, 5) + part(23, 24), "🦉"], ["dimineața", part(5, 12), "🌅"], ["după-amiaza", part(12, 18), "☀️"], ["seara", part(18, 23), "🌆"]].sort((a, b) => b[1] - a[1])[0];
+    return { m, minutes: Math.round(seconds / 60), plays: log.length, days, songs, artists, when, best: [...days].sort((a, b) => b[1] - a[1])[0] };
+  }
+  const months = () => [...new Set(mine.log.map(x => monthOf(x.at)))].sort().reverse();
+  function recap(m) {
+    const all = months(); if (!all.length) { funClose(null); funOpen("Luna ta", make("p", { className: "hint", textContent: "Ascultă câteva piese pe site, apoi revino. Aici îți arăt minutele, artistul și piesa lunii." })); return; }
+    m ??= new Date().getDate() <= 7 && all[1] ? all.find(x => x < monthOf(Date.now())) : all[0];
+    const r = recapOf(m), top = r.songs[0], star = r.artists[0], day = new Date(r.best[0] + "T12:00").toLocaleDateString("ro", { weekday: "long", day: "numeric", month: "long" }), pic = id => make("img", { className: "funArt", alt: "", src: files.get(id)?.cover || (missing(id) || files.has(id) ? "icon.png" : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`) });
+    const big = (small, main, ...rest) => [make("small", { textContent: small }), make("strong", { textContent: main }), ...rest.map(x => typeof x === "string" ? make("p", { textContent: x }) : x)];
+    const pages = [() => big(monthName(m), ofRo(r.minutes, "minut", "minute"), `de muzică, în ${ofRo(r.days.size, "zi", "zile")}. Ai ascultat ${ofRo(r.songs.length, "piesă diferită", "piese diferite")}.`),
+      ...(star ? [() => big("Artistul lunii", star.artist, pic(r.songs.find(s => s.artist === star.artist).id), `Pornit ${ofRo(star.plays, "dată", "ori")}.`)] : []),
+      () => big("Piesa lunii", top.title, pic(top.id), `${top.artist ? top.artist + ". " : ""}Ascultată ${ofRo(top.plays, "dată", "ori")}.`),
+      () => big("Cel mai mult asculți", `${r.when[2]} ${r.when[0]}`, `Ziua ta de vârf: ${day}, cu ${ofRo(Math.round(r.best[1] / 60), "minut", "minute")}.`),
+      () => { const go = button("Trimite poza", null, true); go.disabled = true; const img = make("img", { className: "funPoster", alt: `Recapitulare ${monthName(m)}: ${r.minutes} minute, artistul lunii ${star?.artist ?? "necunoscut"}, piesa lunii ${top.title}` });
+        poster(r).then(blob => { // poza e gata dinainte, fiindca iPhone-ul lasa trimiterea doar chiar din atingere
+          const file = new File([blob], `velvet-${m}.png`, { type: "image/png" }), u = URL.createObjectURL(blob), can = !!navigator.canShare?.({ files: [file] }); img.src = u; go.disabled = false; if (!can) go.textContent = "Descarcă poza";
+          const save = () => { const a = make("a", { href: u, download: file.name }); document.body.append(a); a.click(); a.remove(); };
+          go.onclick = can ? () => navigator.share({ files: [file] }).catch(e => { if (e.name !== "AbortError") save(); }) : save; setTimeout(() => URL.revokeObjectURL(u), 1800000);
+        }).catch(() => { img.replaceWith(note("Poza nu s-a putut face în browserul acesta.")); });
+        return [img, actions(go), ...(all.length > 1 ? [make("div", { className: "tags" }, ...all.slice(0, 12).map(x => { const b = button(monthName(x), () => recap(x)); b.classList.toggle("on", x === m); return b; }))] : [])]; }];
+    let i = 0; const bars = make("div", { className: "funBars" }), page = make("div", { className: "funPage" }), back = button("Înapoi", () => { i--; show(); }), next = button("Înainte", () => { i++; show(); }, true); page.setAttribute("aria-live", "polite");
+    const show = () => { bars.replaceChildren(...pages.map((_, n) => make("i", { className: n <= i ? "on" : "" }))); page.replaceChildren(...pages[i]()); back.disabled = !i; next.hidden = i === pages.length - 1; fun.scrollTop = 0; };
+    funClose(null); funOpen("Luna ta", bars, page, actions(back, next), note("Socotit din ce ai ascultat pe site, în browserul acesta.")); show();
+  }
+  async function poster(r) {
+    const c = make("canvas", { width: 1080, height: 1920 }), g = c.getContext("2d"), css = getComputedStyle(document.documentElement), tone = (n, or) => css.getPropertyValue(n).trim() || or, font = (w, px) => g.font = `${w} ${px}px system-ui, sans-serif`;
+    const back = g.createLinearGradient(0, 0, 0, 1920); back.addColorStop(0, tone("--top", "#0d5230")); back.addColorStop(1, tone("--bg", "#050d08")); g.fillStyle = back; g.fillRect(0, 0, 1080, 1920);
+    const fg = tone("--fg", "#fff"), dim = tone("--dim", "#bbb"), mark = tone("--green", "#2fe57f"), fit = (t, w) => { t = String(t); if (g.measureText(t).width <= w) return t; while (t && g.measureText(t + "…").width > w) t = t.slice(0, -1); return t.trim() + "…"; };
+    const put = (t, x, y, w, px, weight, color) => { font(weight, px); g.fillStyle = color; g.fillText(fit(t, w), x, y); };
+    const picture = src => new Promise(ok => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); setTimeout(() => ok(null), 6000); i.src = src; });
+    const five = r.songs.slice(0, 5), arts = await Promise.all(five.map(s => files.has(s.id) ? files.get(s.id).cover ? picture(files.get(s.id).cover) : null : missing(s.id) ? null : picture(`https://i.ytimg.com/vi/${s.id}/mqdefault.jpg`)));
+    const square = (img, x, y, d) => { g.save(); g.beginPath(); g.roundRect ? g.roundRect(x, y, d, d, d * .12) : g.rect(x, y, d, d); g.clip(); g.fillStyle = "#ffffff22"; g.fillRect(x, y, d, d); if (img) { const s = Math.min(img.naturalWidth, img.naturalHeight); g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, x, y, d, d); } g.restore(); };
+    put("Luna mea în muzică", 90, 190, 900, 64, 800, fg); put(monthName(r.m), 90, 255, 900, 42, 500, dim); square(arts[0], 90, 320, 520);
+    put(String(r.minutes), 650, 470, 350, 120, 800, mark); put(r.minutes === 1 ? "minut" : "minute", 650, 525, 350, 40, 500, dim); put(String(r.songs.length), 650, 700, 350, 120, 800, mark); put(r.songs.length === 1 ? "piesă" : "piese", 650, 755, 350, 40, 500, dim);
+    put("Artistul lunii", 90, 940, 900, 38, 500, dim); put(r.artists[0]?.artist ?? "–", 90, 1015, 900, 66, 800, fg); put("Cele mai ascultate", 90, 1120, 900, 38, 500, dim);
+    five.forEach((s, i) => { const y = 1155 + i * 118; square(arts[i], 90, y, 96); put(s.title, 215, y + 42, 775, 38, 700, fg); put(s.artist, 215, y + 84, 775, 30, 500, dim); });
+    put("velvet-music.github.io", 90, 1845, 900, 36, 700, mark); return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("poza")), "image/png"));
+  }
+
+  // --- Ghiceste piesa: mostre oficiale iTunes, fiindca videoclipul YouTube ar arata raspunsul. Apple primeste doar nume de artisti. ---
+  const clip = new Audio(), ROUNDS = 5, TIME = 12, KNOWN = ["INNA", "Smiley", "The Motans", "Irina Rimes", "Delia", "Carla's Dreams", "Dua Lipa", "The Weeknd", "Eminem", "Coldplay", "Rihanna", "Ed Sheeran"]; let quizRun = 0;
+  const bare = t => plain(t).replace(/[(\[].*$/, "").replace(/\s-\s.*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim(), sample = x => x?.kind === "song" && Number.isSafeInteger(x.trackId) && /^https:\/\/audio-ssl\.itunes\.apple\.com\//.test(x.previewUrl) ? { id: x.trackId, title: text(x.trackName), artist: text(x.artistName), src: x.previewUrl, page: /^https:\/\/music\.apple\.com\//.test(x.trackViewUrl) ? x.trackViewUrl : "" } : null;
+  async function itunes(path, query) { const r = await real("https://itunes.apple.com/" + path + "?" + new URLSearchParams({ country: "RO", ...query }), { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(String(r.status)); return ((await r.json()).results ?? []).map(sample).filter(Boolean); }
+  async function quizMake() {
+    const first = a => String(a ?? "").split(/ și | si |,|&| x | feat/i)[0].replace(/VEVO$|\s*(Official|TV|Music)$/i, "").trim(), own = tally(mine.log, x => first(x.artist)).slice(0, 14).map(x => first(x.artist)), extra = shuffle([...new Set([...library.values()].map(s => first(s.artist)))]).slice(0, 4);
+    const names = [...new Set([...shuffle(own), ...extra].filter(x => x.length > 1))].slice(0, 6), wait = [...names, ...shuffle(KNOWN.filter(x => !names.includes(x)))].slice(0, 12), got = [];
+    while (wait.length && got.length < ROUNDS) (await Promise.all(wait.splice(0, ROUNDS - got.length).map(async name => {
+      const seen = new Set(), list = (await itunes("search", { term: name, entity: "song", attribute: "artistTerm", limit: "30" })).filter(x => plain(x.artist).includes(plain(name)) && bare(x.title) && !seen.has(bare(x.title)) && seen.add(bare(x.title))); return list.length > 3 ? list : null; }).map(p => p.catch(() => null)))).forEach(x => x && got.push(x));
+    if (got.length < ROUNDS) throw new Error("putine");
+    const used = new Set(); return got.map(list => { const [good, ...rest] = shuffle(list.slice(0, 16)), other = shuffle(got.flat()).find(x => x.id !== good.id && !rest.slice(0, 2).includes(x) && !used.has(x.id) && ![good, ...rest.slice(0, 2)].some(y => bare(y.title) === bare(x.title))) ?? rest[2]; used.add(good.id); return [good, rest[0], rest[1], other]; });
+  }
+  const quizLink = (rounds, score) => here() + "#ghici=" + score + "." + rounds.map(r => r.map(x => x.id.toString(36)).join("-")).join("_");
+  async function quizRead(hash) {
+    const [, score, body] = hash.match(/^#ghici=(\d{1,4})\.([0-9a-z_-]{20,400})$/) ?? []; if (!body) throw new Error("link"); const ids = body.split("_").map(r => r.split("-").map(x => parseInt(x, 36))); if (ids.length !== ROUNDS || ids.some(r => r.length !== 4 || r.some(x => !Number.isSafeInteger(x)))) throw new Error("link");
+    const by = new Map((await itunes("lookup", { id: [...new Set(ids.flat())].join(",") })).map(x => [x.id, x])), rounds = ids.map(r => r.map(x => by.get(x))); if (rounds.some(r => r.some(x => !x))) throw new Error("lipsa"); return { score: Math.min(1000, +score), rounds };
+  }
+  const game = () => ({ best: 0, games: 0, perfect: 0, last: "", days: 0, ...read(GAME, {}) }), yesterday = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return dayOf(d - DAY); }, streak = g => g.last === dayOf(Date.now()) || g.last === yesterday() ? g.days : 0;
+  function quiz(dare) {
+    const g = game(), go = button(dare ? "Accept provocarea" : "Începe", () => quizStart(dare), true); funClose(() => { quizRun++; clip.pause(); });
+    funOpen("Ghicește piesa", make("div", { className: "funPage" }, make("strong", { textContent: dare ? `De bătut: ${dare.score}` : "🎵" }), make("p", { textContent: dare ? "Un prieten te-a provocat, cu aceleași cinci piese." : "Cinci piese, patru variante. Cu cât răspunzi mai repede, cu atât iei mai multe puncte." }), ...(g.games ? [make("p", { textContent: `Recordul tău: ${g.best}. Serie: ${ofRo(streak(g), "zi", "zile")}.` })] : [])), actions(go), note("Dă sunetul mai tare. Mostrele sunt oferite de iTunes."));
+  }
+  async function quizStart(dare) {
+    const run = ++quizRun; if (want || via) sayPause(); clip.src = ""; clip.load(); funOpen("Ghicește piesa", make("p", { className: "hint", textContent: "Aleg piesele…" })); let rounds;
+    try { rounds = dare?.rounds ?? await quizMake(); } catch { if (run === quizRun) funOpen("Ghicește piesa", make("p", { className: "hint", textContent: "Nu am putut aduce piesele. Verifică internetul și mai încearcă peste un minut." }), actions(button("Încearcă din nou", () => quizStart(dare), true))); return; }
+    if (run !== quizRun) return; let score = 0, right = 0; const marks = [];
+    const ask = i => {
+      const good = rounds[i][0], bar = make("i"), said = make("p", { className: "funSaid", role: "status" }), foot = make("div"), list = make("div"); let from = 0, over = false, timer = 0;
+      const finish = pick => {
+        if (over || run !== quizRun) return; over = true; clearInterval(timer); const ok = pick === good, gain = ok ? Math.max(100, Math.round(200 - 100 * (performance.now() - from) / 1000 / TIME)) : 0; score += gain; if (ok) right++; marks.push(ok ? "🟩" : "🟥");
+        for (const b of list.children) { b.disabled = true; if (b.song === good) { b.classList.add("on"); b.prepend("✓ "); } else if (b.song === pick) { b.classList.add("off"); b.prepend("✗ "); } }
+        said.textContent = ok ? `Corect! +${gain}` : pick ? "Nu e asta." : "Timpul a trecut."; const next = button(i + 1 < ROUNDS ? "Următoarea" : "Vezi scorul", () => { clip.pause(); if (i + 1 < ROUNDS) ask(i + 1); else done5(); }, true);
+        foot.replaceChildren(actions(next), ...(good.page ? [make("a", { className: "sync", href: good.page, target: "_blank", rel: "noopener", textContent: "Ascultă piesa pe Apple Music", style: "display:block;text-align:center;color:inherit" })] : [])); next.focus();
+      };
+      const play = () => { said.textContent = "Se încarcă…"; clip.src = good.src; clip.volume = mine.volume / 100; clip.play().catch(e => { if (e.name === "NotAllowedError" && run === quizRun && !over) { said.textContent = ""; foot.replaceChildren(actions(button("Pornește sunetul", () => { foot.replaceChildren(); play(); }, true))); } }); };
+      clip.onerror = () => { if (run !== quizRun || over || !clip.getAttribute("src")) return; said.textContent = "Mostra nu s-a încărcat."; foot.replaceChildren(actions(button("Încearcă din nou", () => { foot.replaceChildren(); play(); }, true))); };
+      clip.onplaying = () => { if (run !== quizRun || over || from) return; from = performance.now(); said.textContent = "Ce piesă e?"; for (const b of list.children) b.disabled = false; timer = setInterval(() => { if (run !== quizRun) { clearInterval(timer); return; } const left = 1 - (performance.now() - from) / 1000 / TIME; bar.style.width = pct(left) + "%"; if (left <= 0) finish(null); }, 100); };
+      list.append(...shuffle([...rounds[i]]).map(s => Object.assign(make("button", { className: "choice", disabled: true, onclick: () => finish(s) }, make("span", {}, s.title, make("small", { textContent: s.artist }))), { song: s })));
+      funOpen("Ghicește piesa", make("div", { className: "funTop" }, make("span", { textContent: `Piesa ${i + 1} din ${ROUNDS}` }), make("span", { textContent: `${score} puncte` })), make("div", { className: "funTime" }, bar), said, list, foot); play();
+    };
+    const done5 = () => {
+      const g = game(), today = dayOf(Date.now()), days = g.last === today ? g.days : streak(g) + 1, record = score > g.best; keep(GAME, { ...g, best: Math.max(g.best, score), games: g.games + 1, perfect: g.perfect + (right === ROUNDS ? 1 : 0), last: today, days });
+      const verdict = dare ? score > dare.score ? "Ai câștigat provocarea!" : score === dare.score ? "Egalitate!" : `Mai aveai nevoie de ${ofRo(dare.score - score + 1, "punct", "puncte")}.` : record ? "Record nou!" : `Recordul tău: ${g.best}.`;
+      funOpen("Ghicește piesa", make("div", { className: "funPage" }, make("small", { textContent: `${right} din ${ROUNDS} ghicite` }), make("strong", { textContent: ofRo(score, "punct", "puncte") }), make("p", { textContent: marks.join(" "), ariaHidden: "true" }), make("p", { textContent: `${verdict} Serie: ${ofRo(days, "zi", "zile")}.` })),
+        actions(button("Provoacă un prieten", () => sendOut("Ghicește piesa", `Am făcut ${score} de puncte la „Ghicește piesa”. Mă bați?`, quizLink(rounds, score)), true), button("Joacă iar", () => quizStart()))); feats();
+    };
+    ask(0);
+  }
+  async function dared() {
+    if (!location.hash.startsWith("#ghici=")) return; const hash = location.hash; history.replaceState(null, "", location.pathname); toast("Deschid provocarea…", 12000);
+    try { const d = await quizRead(hash); $("toast").hidden = true; quiz(d); } catch { toast("Provocarea nu mai merge. Joacă una nouă."); quiz(); }
+  }
+
+  // --- Realizari: socotite din istoric; se tine minte doar ce ai castigat si cand ---
+  function featList() {
+    const log = mine.log, days = [...new Set(log.map(x => dayOf(x.at)))].sort(), at = (a, b) => log.filter(x => { const h = new Date(x.at).getHours(); return h >= a && h < b; }).length, perDay = new Map(), g = game(), songs = tally(log, x => x.id); let best = 0, run = 0, before = 0;
+    for (const d of days) { const t = Math.round(new Date(d + "T12:00Z") / DAY); run = t === before + 1 ? run + 1 : 1; before = t; best = Math.max(best, run); } for (const x of log) perDay.set(dayOf(x.at), (perDay.get(dayOf(x.at)) ?? 0) + x.seconds);
+    const hours = log.reduce((n, x) => n + x.seconds, 0) / 3600, artists = new Set(log.map(x => x.artist).filter(Boolean)).size;
+    return [["prima", "🎧", "Primul play", "Ascultă o piesă", log.length, 1], ["ore10", "⏱️", "10 ore", "Ascultă 10 ore în total", hours, 10], ["ore50", "💎", "50 de ore", "Ascultă 50 de ore în total", hours, 50], ["zile3", "🔥", "3 zile la rând", "Ascultă în 3 zile consecutive", best, 3], ["zile7", "🔥", "7 zile la rând", "Ascultă în 7 zile consecutive", best, 7], ["zile30", "👑", "30 de zile la rând", "Ascultă în 30 de zile consecutive", best, 30],
+      ["piese100", "📀", "100 de piese", "Ascultă 100 de piese diferite", songs.length, 100], ["artisti100", "🌍", "100 de artiști", "Ascultă 100 de artiști diferiți", artists, 100], ["repeat", "🔁", "Pe repeat", "Ascultă aceeași piesă de 10 ori", songs[0]?.plays ?? 0, 10], ["maraton", "🏃", "Maraton", "Ascultă 3 ore într-o singură zi", Math.max(0, ...perDay.values()) / 3600, 3],
+      ["bufnita", "🦉", "Bufniță de noapte", "5 piese între miezul nopții și 4", at(0, 4), 5], ["matinal", "🌅", "Matinal", "5 piese între 5 și 8 dimineața", at(5, 8), 5], ["colectie", "📂", "Colecționar", "Ai 5 playlisturi pe site", mine.lists.length + mine.linked.length, 5], ["ureche", "👂", "Ureche perfectă", "Ghicește 5 din 5", g.perfect, 1], ["impreuna", "🤝", "Împreună", "Intră într-o cameră cu un prieten", read(FEATS, {}).impreuna ? 1 : 0, 1]]
+      .filter(x => x[0] !== "impreuna" || relay.db || x[4]).map(([id, face, name, how, now, need]) => ({ id, face, name, how, now, need }));
+  }
+  function feats() {
+    const had = read(FEATS, {}), fresh = featList().filter(f => f.now >= f.need && !had[f.id]); if (!fresh.length) return; keep(FEATS, { ...had, ...Object.fromEntries(fresh.map(f => [f.id, Date.now()])) });
+    toast(fresh.length === 1 ? `${fresh[0].face} Realizare nouă: ${fresh[0].name}` : `🏆 Ai ${ofRo(fresh.length, "realizare nouă", "realizări noi")}`, 5000);
+  }
+  function showFeats() {
+    feats(); const had = read(FEATS, {}), list = featList().sort((a, b) => !!had[b.id] - !!had[a.id]), won = list.filter(f => had[f.id]).length; funClose(null);
+    funOpen("Realizări", note(`${won} din ${list.length} câștigate`), ...list.map(f => { const on = !!had[f.id]; return make("div", { className: "feat" + (on ? " on" : "") }, make("b", { textContent: on ? f.face : "🔒", ariaHidden: "true" }), make("div", {}, make("span", { textContent: f.name }), make("small", { textContent: on ? "Câștigată pe " + new Date(had[f.id]).toLocaleDateString("ro", { day: "numeric", month: "long", year: "numeric" }) : `${f.how} (${Math.min(f.need, Math.floor(f.now))} din ${f.need})` }), ...(on ? [] : [make("i", { style: `width:${pct(f.now / f.need)}%` })]))); }));
+  }
+
+  // --- Capsula timpului: ce ascultai exact acum o saptamana, o luna, sase luni sau un an ---
+  function capsule() {
+    const noon = new Date(); noon.setHours(12, 0, 0, 0);
+    for (const [back, near, name] of [[365, 2, "Acum un an"], [182, 2, "Acum șase luni"], [30, 2, "Acum o lună"], [7, 0, "Acum o săptămână"]]) {
+      const from = dayOf(noon - (back + near) * DAY), to = dayOf(noon - (back - near) * DAY), top = tally(mine.log.filter(x => dayOf(x.at) >= from && dayOf(x.at) <= to && !missing(x.id)), x => x.id)[0]; if (top) return { name, song: songOf(top) };
+    }
+    return null;
+  }
+
+  // --- Ce stie releul: camerele si voturile apar doar dupa ce are baza de date ---
+  const relay = { db: false }, who = () => { let me = read(ME, ""); if (!/^[0-9a-f]{24}$/.test(me)) { me = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, "0")).join(""); keep(ME, me); } return me; };
+  async function relayAsk() { if (!RELAY) return; try { const d = await (await real(RELAY + "/stare", { signal: AbortSignal.timeout(8000) })).json(); relay.db = d?.db === true; } catch { /* releul vechi raspunde cu text simplu */ } }
+  async function relaySay(path, body) { const r = await real(RELAY + path, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); }
+
+  // --- Voturi: ce sa apara pe site mai departe ---
+  const IDEAS = { karaoke: ["🎤", "Karaoke", "Versuri mari pe tot ecranul"], radio: ["📻", "Radio din piesă", "O listă fără sfârșit, pornită de la o piesă"], card: ["🖼️", "Card cu piesa", "O poză frumoasă de pus la story"], alarma: ["⏰", "Alarmă cu muzică", "Cu site-ul deschis și telefonul la încărcat"], engleza: ["🌐", "Site în engleză", "Pentru prieteni din alte țări"] };
+  async function votes() {
+    funClose(null); const box = make("div"); funOpen("Votează ce urmează", note("Alege ce ți-ar plăcea pe site. Poți vota mai multe idei, câte o dată."), box, actions(button("Am altă idee", () => { fun.close(); help(); }))); box.append(note("Aduc voturile…"));
+    const show = n => { const mineNow = read(VOTED, []), all = Math.max(1, ...Object.keys(IDEAS).map(k => n[k] ?? 0)); box.replaceChildren(...Object.entries(IDEAS).sort((a, b) => (n[b[0]] ?? 0) - (n[a[0]] ?? 0)).map(([id, [face, name, about]]) => { const did = mineNow.includes(id), b = make("button", { className: "choice vote", disabled: did, onclick: async () => { b.disabled = true; try { const next = await relaySay("/voturi", { om: who(), idee: id }); keep(VOTED, [...new Set([...read(VOTED, []), id])]); toast("Vot trimis. Mulțumesc!"); show(next); } catch (e) { b.disabled = false; toast(e.message === "429" ? "Prea multe voturi deodată. Așteaptă un minut." : "Votul nu a plecat. Încearcă din nou."); } } },
+      make("b", { textContent: face, style: "font-size:26px;line-height:1", ariaHidden: "true" }), make("span", { className: "wide" }, name, make("small", { textContent: about }), make("i", { style: `width:${pct((n[id] ?? 0) / all)}%` })), make("span", { textContent: (did ? "✓ " : "") + ofRo(n[id] ?? 0, "vot", "voturi") })); return b; })); };
+    try { show(await (await real(RELAY + "/voturi", { signal: AbortSignal.timeout(9000) })).json()); } catch { box.replaceChildren(note("Voturile nu s-au încărcat. Verifică internetul.")); }
+  }
+
+  // --- Asculta impreuna: gazda spune releului ce canta si unde a ajuns; ceilalti pornesc aceeasi piesa in playerul lor ---
+  const ROOM = "velvet-camera", FACES = ["❤️", "🔥", "😂", "🎉", "👏", "😮"], roomBox = document.createElement("div"); let room = null, roomBusy = false;
+  const roomSave = () => { try { if (room) sessionStorage.setItem(ROOM, JSON.stringify({ code: room.code, key: room.key })); else sessionStorage.removeItem(ROOM); } catch { /* fara memorie */ } };
+  const hostState = () => { const s = queue[at]; return s && !files.has(s.id) ? { id: s.id, title: s.title, artist: s.artist, pos: Math.round(timeNow() * 10) / 10, playing: want && (state === 1 || state === 3 && Date.now() - seen.at < 2500) } : null; };
+  function roomEnter(code, key = "") {
+    room = { code, key, since: 0, people: 1, song: null, sentAt: 0, sent: "", askAt: 0, seekAt: 0, held: false, stopped: false, ours: "", gone: false, miss: 0 }; roomSave(); keep(FEATS, { impreuna: Date.now(), ...read(FEATS, {}) }); roomChip(); roomTick(); funShow();
+  }
+  function roomLeave(words) {
+    if (!room) return; const old = room; room = null; roomSave(); roomChip(); funShow(); if (words) toast(words, 5000); if (old.key) relaySay("/camera", { do: "inchide", cod: old.code, cheie: old.key, om: who() }).catch(() => { }); else relaySay("/camera", { do: "iesi", cod: old.code, om: who() }).catch(() => { }); if (roomBox.isConnected && fun.open) together();
+  }
+  function fly(face) { const el = make("div", { className: "fly", textContent: face, ariaHidden: "true" }); el.style.left = 15 + Math.random() * 70 + "%"; (fun.open ? fun : document.body).append(el); setTimeout(() => el.remove(), 2600); }
+  async function roomTick() {
+    if (!room || roomBusy) return; const r = room, now = Date.now();
+    if (via) { roomLeave("Camera merge doar cu „Direct din site”."); return; }
+    if (!r.key && r.ours && queue[at]?.id !== r.ours) { roomLeave("Ai ales altă piesă, așa că ai ieșit din cameră."); return; }
+    if (r.key) { const s = hostState(), sign = s ? s.id + s.playing : "-", jump = s && r.was && s.playing && Math.abs(s.pos - r.was.pos - (now - r.was.at) / 1000) > 2; r.was = s ? { pos: s.pos, at: now } : null; if (sign === r.sent && !jump && now - r.sentAt < 5000) return; r.sent = sign; r.sentAt = now; } else if (now - r.askAt < 2000) return;
+    roomBusy = true; r.askAt = now; const from = performance.now();
+    try {
+      const d = await relaySay("/camera", r.key ? { do: "pune", cod: r.code, cheie: r.key, om: who(), dupa: r.since, stare: hostState() } : { do: "vezi", cod: r.code, om: who(), dupa: r.since }); if (room !== r) return; r.miss = 0; const first = !r.began; r.began = true;
+      for (const [id, face] of d.reactii ?? []) { if (id > r.since) { r.since = id; if (!first && FACES.includes(face)) fly(face); } } r.since = Math.max(r.since, d.ultima ?? 0); r.people = d.oameni; r.song = d.stare; r.gone = !r.key && d.vechi > 30000;
+      if (!r.key) follow(r, d, (d.vechi + (performance.now() - from) / 2) / 1000); roomShow();
+    } catch (e) { if (room !== r) return; if (e.message === "404" || e.message === "403") roomLeave("Camera s-a închis."); else { r.sent = ""; if (++r.miss === 5) toast("Camera nu răspunde. Mai încerc."); } } finally { roomBusy = false; }
+  }
+  function follow(r, d, late) {
+    const s = d.stare; if (!s || r.gone) { if (want && !r.stopped && r.ours) { r.stopped = true; command("pause"); } return; } const to = s.pos + (s.playing ? late : 0);
+    if (queue[at]?.id !== s.id) { if (!s.playing && r.ours) return; r.ours = s.id; r.held = false; r.stopped = false; queue = songsOf([s]); if (!queue.length) { r.ours = ""; return; } repeat = "none"; failed = 0; r.seekAt = Date.now(); load(0, to); learn({ songs: slim(queue) }); return; }
+    r.ours = s.id; if (failed) return; if (!s.playing) { if (want) { r.stopped = true; command("pause"); } return; }
+    if (r.stopped) { r.stopped = false; command("seek", to); command("play"); r.seekAt = Date.now(); return; }
+    if (state !== 1 || Date.now() - r.seekAt < 6000 || seen.duration && to > seen.duration - 3) return; // pauza pusa de tine ramane pauza
+    if (Math.abs(timeNow() - to) > 1.5) { r.seekAt = Date.now(); command("seek", to + .3); }
+  }
+  const react = face => { if (!room || Date.now() - (room.faceAt ?? 0) < 700) return; room.faceAt = Date.now(); relaySay("/camera", { do: "reactie", cod: room.code, om: who(), fata: face }).then(id => { if (room) { room.since = Math.max(room.since, id.id ?? 0); } fly(face); }).catch(() => toast("Reacția nu a plecat.")); };
+  function roomShow() {
+    roomChip(); if (!roomBox.isConnected || !room) return; const s = room.key ? hostState() : room.song, line = room.gone ? "Gazda nu mai răspunde. Aștept să revină." : s ? `${s.playing ? "▶" : "⏸"} ${s.title}${s.artist ? ", " + s.artist : ""}` : room.key ? isFile() ? "Fișierele din telefon nu se pot asculta împreună. Alege o piesă de pe YouTube." : "Alege o piesă de pe site. O aud toți." : "Gazda nu a pornit încă o piesă.";
+    roomBox.replaceChildren(make("p", { textContent: ofRo(room.people, "persoană", "persoane") + " în cameră" }), make("p", { textContent: line }));
+  }
+  let chipBox = null;
+  function roomChip() {
+    if (!chipBox) { chipBox = make("button", { id: "roomOpen", onclick: together }, make("span")); $("nightOpen")?.after(chipBox); } chipBox.hidden = !room; if (room) chipBox.firstChild.textContent = `🎧 Camera ${room.code} · ${room.people}`;
+  }
+  async function roomMake(b) { b.disabled = true; try { if (via) { toast("Alege întâi „Direct din site”, din player."); return; } const d = await relaySay("/camera", { do: "fa", om: who() }); roomEnter(d.cod, d.cheie); together(); } catch (e) { toast(e.message === "429" ? "Ai făcut prea multe camere. Așteaptă un minut." : "Camera nu s-a putut face. Încearcă din nou."); } finally { b.disabled = false; } }
+  async function roomJoin(code) { code = code.trim().toUpperCase(); if (!/^[A-HJ-NP-Z2-9]{5}$/.test(code)) { toast("Codul are 5 litere și cifre."); return; } if (via) { toast("Alege întâi „Direct din site”, din player."); return; } if (room) roomLeave(); command("pause"); roomEnter(code); together(); }
+  function together(code) {
+    funClose(null); if (room) {
+      const link = here() + "#camera=" + room.code; funOpen("Ascultă împreună", make("div", { className: "funPage" }, make("small", { textContent: "Codul camerei" }), make("strong", { textContent: room.code, style: "letter-spacing:.12em" })), roomBox, make("div", { className: "faces" }, ...FACES.map(f => { const b = button(f, () => react(f)); b.setAttribute("aria-label", "Trimite reacția " + f); return b; })),
+        actions(button("Invită un prieten", () => sendOut("Ascultă împreună", "Hai să ascultăm aceeași muzică, codul e " + room?.code, link), true)), sureButton("danger", "", room.key ? "Închide camera" : "Ieși din cameră", () => roomLeave(room.key ? "Camera s-a închis." : "Ai ieșit din cameră.")),
+        note(room.key ? "Tu alegi muzica, iar ceilalți aud piesa ta. Ține site-ul deschis." : "Gazda alege muzica. Dacă alegi tu altă piesă, ieși din cameră."), note("Reclamele YouTube pot decala puțin sunetul. Se potrivește singur după ele.")); roomShow(); return;
+    }
+    const input = make("input", { placeholder: "Codul camerei", maxLength: 5, autocomplete: "off", autocapitalize: "characters", value: typeof code === "string" ? code : "" }); input.setAttribute("aria-label", "Codul camerei"); const start = button("Fă o cameră", () => roomMake(start), !input.value);
+    funOpen("Ascultă împreună", make("p", { textContent: input.value ? "Ai fost invitat într-o cameră. Apasă „Intră” și auzi aceeași piesă în același timp." : "Faci o cameră, trimiți codul și toți aud aceeași piesă în același timp." }), make("form", { noValidate: true, onsubmit: e => { e.preventDefault(); roomJoin(input.value); } }, input, make("button", { textContent: "Intră" })), ...(input.value ? [] : [actions(start)]), note("Camera ține minte doar piesa care cântă și câte persoane sunt. Se șterge singură."));
+  }
+  function invited() { const code = location.hash.match(/^#camera=([A-HJ-NP-Za-hj-np-z2-9]{5})$/)?.[1]; if (!code) return; history.replaceState(null, "", location.pathname); if (!relay.db) { toast("Camerele nu sunt pornite acum."); return; } if (room?.code === code.toUpperCase()) together(); else { if (room) roomLeave(); together(code.toUpperCase()); } }
+
+  function funShow() {
+    const c = capsule(), chip = (text, run) => make("button", { textContent: text, onclick: run });
+    funBox.replaceChildren(make("h3", { textContent: "Pentru tine" }), make("div", { className: "tags" }, chip("🎁 Luna ta", () => recap()), chip("🎵 Ghicește piesa", () => quiz()), ...(relay.db ? [chip(room ? `🎧 Camera ${room.code}` : "🎧 Ascultă împreună", () => together())] : []), chip("🏆 Realizări", showFeats), ...(relay.db ? [chip("🗳️ Votează", votes)] : [])),
+      ...(c ? [make("p", { className: "sync", textContent: `⏳ ${c.name} ascultai:`, style: "margin-top:12px" }), row(c.song.id, c.song.title, c.song.artist, () => started(Promise.resolve(done(startOne(c.song)))))] : []));
+  }
+  async function funBegin() {
+    document.body.append(fun); fun.onclose = () => funClose(null); fun.onclick = e => { if (e.target === fun) fun.close(); }; await filesReady; funShow(); dared(); addEventListener("hashchange", () => { dared(); invited(); }); feats(); setInterval(() => { if (!document.hidden) feats(); }, 60000); setInterval(roomTick, 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) funShow(); }); await relayAsk(); funShow(); invited();
+    let was = null; try { was = JSON.parse(sessionStorage.getItem(ROOM)); } catch { /* fara camera */ } if (relay.db && !room && was?.code) { if (was.key) roomEnter(was.code, was.key); else { sessionStorage.removeItem(ROOM); if (!fun.open) together(was.code); } }
+  }
+
+  return { account, funBox, answerBox, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
 })();
 </script>
 <script>
@@ -2440,7 +2663,7 @@ async function playScreen(video, monitor, mode, active, say) {
   const Media = window.ManagedMediaSource ?? window.MediaSource;
   if (!Media) return false;
   const media = new Media(), stop = new AbortController(), waiting = [];
-  let buffer = null, shown = false, frames = 0, countedAt = 0;
+  let buffer = null, shown = false, frames = 0, countedAt = 0, spare = .12, calmAt = 0, begun = false, catching = 0;
   video.disableRemotePlayback = true; video.src = URL.createObjectURL(media);
   const feed = () => {
     if (!buffer || buffer.updating || media.readyState !== "open") return;
@@ -2451,18 +2674,24 @@ async function playScreen(video, monitor, mode, active, say) {
     let at = 0; for (const c of waiting.splice(0)) { all.set(c, at); at += c.length; }
     buffer.appendBuffer(all);
   };
+  // Wi-Fi-ul aduce cadrele in valuri. Tinem o rezerva mica, care creste la fiecare sughit si scade dupa o jumatate de minut de liniste.
+  video.addEventListener("waiting", dry); function dry() { const now = performance.now(); if (!begun || now - calmAt < 400) return; calmAt = now; spare = Math.min(.45, spare + .06); }
   const timer = setInterval(() => {
     if (!active()) { stop.abort(); return; }
-    const ranges = buffer?.buffered;
+    feed(); const ranges = buffer?.buffered;
     if (!ranges?.length) return;
-    // Ramanem lipiti de prezent: putin in urma accelereaza, mult in urma sare.
+    // Viteza se schimba foarte putin si doar cand rezerva iese clar din limite; saltul ramane pentru intarzieri mari.
     const end = ranges.end(ranges.length - 1), behind = end - video.currentTime;
-    if (behind > .7 || behind < 0) video.currentTime = Math.max(ranges.start(ranges.length - 1), end - .06);
-    video.playbackRate = behind > .18 ? 1.1 : 1;
+    const now = performance.now(), from = ranges.start(ranges.length - 1);
+    if (!begun) { if (end - from < spare) return; begun = true; calmAt = now; video.currentTime = Math.max(from, end - spare); }
+    else if (behind > spare + .9 || behind < -.05) video.currentTime = Math.max(from, end - spare);
+    if (behind > spare + .12) catching = 1; else if (behind < spare * .35) catching = -1; else if (catching > 0 ? behind <= spare : behind >= spare * .8) catching = 0;
+    const speed = 1 + catching * .05; if (video.playbackRate !== speed) video.playbackRate = speed;
+    if (now - calmAt > 30000) { calmAt = now; spare = Math.max(.12, spare - .04); }
     if (video.paused) video.play().catch(() => {});
-    const now = performance.now(), q = video.getVideoPlaybackQuality?.(), total = q ? q.totalVideoFrames - q.droppedVideoFrames : 0;
+    const q = video.getVideoPlaybackQuality?.(), total = q ? q.totalVideoFrames - q.droppedVideoFrames : 0;
     if (now - countedAt >= 1000) { if (countedAt && total) { shown = true; say(Math.round((total - frames) * 1000 / (now - countedAt))); } frames = total; countedAt = now; }
-  }, 200);
+  }, 40);
   try {
     if (media.readyState !== "open") await new Promise((done, fail) => { media.addEventListener("sourceopen", done, { once: true }); setTimeout(() => fail(new Error("sourceopen")), 4000); });
     const r = await fetch(url("/api/screen/live", { n: monitor, light: mode === "light", fast: mode === "fast" }), { signal: stop.signal });
@@ -2472,7 +2701,7 @@ async function playScreen(video, monitor, mode, active, say) {
     for (;;) {
       const { done, value } = await reader.read();
       if (done || !active()) break;
-      if (buffer) { waiting.push(value); feed(); continue; }
+      if (buffer) { waiting.push(value); continue; } // ceasul de mai sus le pune in player cate cateva deodata
       const joined = new Uint8Array(head.length + value.length); joined.set(head); joined.set(value, head.length); head = joined;
       // Profilul exact al videoclipului sta dupa eticheta "avcC".
       const at = head.findIndex((b, i) => b === 97 && head[i + 1] === 118 && head[i + 2] === 99 && head[i + 3] === 67);
@@ -2480,11 +2709,11 @@ async function playScreen(video, monitor, mode, active, say) {
       const type = `video/mp4; codecs="avc1.${[...head.slice(at + 5, at + 8)].map(b => b.toString(16).padStart(2, "0")).join("")}"`;
       if (!Media.isTypeSupported(type)) return false;
       buffer = media.addSourceBuffer(type); buffer.addEventListener("updateend", feed);
-      waiting.push(head); feed(); video.play().catch(() => {});
+      waiting.push(head); feed();
     }
     return shown;
   } catch (e) { return shown; }
-  finally { clearInterval(timer); stop.abort(); const old = video.src; video.removeAttribute("src"); video.load(); URL.revokeObjectURL(old); }
+  finally { clearInterval(timer); video.removeEventListener("waiting", dry); video.playbackRate = 1; stop.abort(); const old = video.src; video.removeAttribute("src"); video.load(); URL.revokeObjectURL(old); }
 }
 function openScreen(screens) {
   const mine = ++screenRun, video = make("video", { muted: true, playsInline: true, autoplay: true }), image = make("img", { alt: "Ecranul PC-ului", hidden: true });
@@ -2511,8 +2740,8 @@ function openScreen(screens) {
         const mode = screenMode === "fast" && tooFast ? "normal" : screenMode;
         slow = 0;
         const worked = await playScreen(video, monitor, mode, () => open() && now === turn && !document.hidden, fps => {
-          slow = mode === "fast" && fps < 100 ? slow + 1 : 0;
-          text.textContent = `${fps} FPS. ` + (tooFast && screenMode === "fast" ? "Telefonul nu poate reda 120, așa că merge la 60." : slow > 3 ? "Atât poate arăta telefonul; dacă sacadează, alege 60 FPS." : "Atinge imaginea ca să mărești.");
+          slow = mode === "fast" && fps < 95 ? slow + 1 : 0; if (slow > 5) { tooFast = true; turn++; }
+          text.textContent = `${fps} FPS. ` + (tooFast && screenMode === "fast" ? "120 sacada pe telefonul sau Wi-Fi-ul acesta, așa că am trecut la 60." : "Atinge imaginea ca să mărești.");
         });
         if (now !== turn || !open()) { failed = 0; continue; }
         if (!worked && mode === "fast") { tooFast = true; continue; }   // incercam intai la 60, abia apoi imagini pe rand
@@ -3425,7 +3654,7 @@ async function loadHome() {
   }
   const r = await api("GET", "/api/home", { error: "Topurile nu sunt încă aici." });
   if (!r) {
-    if (!homeShown) page.replaceChildren(make("p", { className: "hint", textContent: "Aici apar topurile după ce aduci muzica din Velvet: acasă, Playlist-uri → „Ia muzica cu tine”." }),
+    if (!homeShown) page.replaceChildren(away.answerBox, newsBox, weatherBox, away.funBox, make("p", { className: "hint", textContent: "Aici apar topurile după ce aduci muzica din Velvet: acasă, Playlist-uri → „Ia muzica cu tine”." }),
       make("div", { className: "actions" }, make("button", { className: "main", textContent: "Încearcă din nou", onclick: loadHome })));
     return;
   }
@@ -3502,6 +3731,9 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-28", "Luna ta în muzică", "Minutele, artistul și piesa lunii, cu o poză gata de trimis. Pe Acasă, la „Pentru tine”.", "site"],
+  ["2026-12-28", "Ghicește piesa", "Cinci mostre, patru variante, puncte pentru viteză. Poți provoca un prieten prin link.", "site"],
+  ["2026-12-28", "Realizări și capsula timpului", "Câștigi insigne pe măsură ce asculți și revezi ce ascultai acum o săptămână, o lună sau un an.", "site"],
   ["2026-12-27", "Oprire automată", "În player, alegi 15–90 de minute. Muzica scade încet și se oprește singură, bun când adormi.", ""],
   ["2026-12-27", "Alerte de la PC pe Discord", "Placa video prea fierbinte, disc aproape plin sau serverul FiveM căzut. Pe pagina PC, la Monitor PC.", "pc"],
   ["2026-12-27", "Ghid pentru început", "Trei ecrane scurte la prima vizită. Îl revezi din „Ajutor și suport”.", "site"],
@@ -3656,7 +3888,7 @@ function showHome(h) {
   if (h.artists.length) parts.push(head("Artiști de top"), make("div", { className: "shelf artists" }, ...h.artists.map(a =>
     card(a, () => { $("query").value = a.title; go("Search"); $("searchForm").requestSubmit(); }))));
   if (h.charts.length) parts.push(head("Topuri România"), cards(h.charts));
-  $("viewHome").replaceChildren(away.answerBox, newsBox, weatherBox, ...parts);
+  $("viewHome").replaceChildren(away.answerBox, newsBox, weatherBox, away.funBox, ...parts);
 }
 showNews(); showWeather(); loadWeather(); setInterval(() => { if (!document.hidden) loadWeather(); }, 60000);
 // Site-ul „Velvet oriunde” deschide direct o sectiune: #pc sau #pc-mixer.
