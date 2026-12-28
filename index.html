@@ -892,7 +892,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798469587"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798470726"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -2726,6 +2726,7 @@ async function playScreen(video, monitor, mode, active, say) {
   try {
     if (media.readyState !== "open") await new Promise((done, fail) => { media.addEventListener("sourceopen", done, { once: true }); setTimeout(() => fail(new Error("sourceopen")), 4000); });
     const r = await fetch(url("/api/screen/live", { n: monitor, light: mode === "light", fast: mode === "fast" }), { signal: stop.signal });
+    if (r.status === 501) { say(-1); return false; }
     if (!r.ok) return false;
     const reader = r.body.getReader();
     let head = new Uint8Array(0);
@@ -2749,7 +2750,7 @@ async function playScreen(video, monitor, mode, active, say) {
 function openScreen(screens) {
   const mine = ++screenRun, video = make("video", { muted: true, playsInline: true, autoplay: true }), image = make("img", { alt: "Ecranul PC-ului", hidden: true });
   const box = make("div", { id: "screenView" }, video, image), text = make("p", { className: "sync", textContent: "Se conectează…" });
-  let monitor = 0, last = "", turn = 0, tooFast = false, slow = 0;
+  let monitor = 0, last = "", turn = 0, tooFast = false, slow = 0, noTool = false;
   const open = () => mine === screenRun && $("screenSheet").open;
   const full = on => $("screenSheet").classList.toggle("full", on);
   box.onclick = e => {
@@ -2771,6 +2772,7 @@ function openScreen(screens) {
         const mode = screenMode === "fast" && tooFast ? "normal" : screenMode;
         slow = 0;
         const worked = await playScreen(video, monitor, mode, () => open() && now === turn && !document.hidden, fps => {
+          if (fps < 0) { noTool = true; return; }
           slow = mode === "fast" && fps < 95 ? slow + 1 : 0; if (slow > 5) { tooFast = true; turn++; }
           text.textContent = `${fps} FPS. ` + (tooFast && screenMode === "fast" ? "120 sacada pe telefonul sau Wi-Fi-ul acesta, așa că am trecut la 60." : "Atinge imaginea ca să mărești.");
         });
@@ -2786,7 +2788,7 @@ function openScreen(screens) {
         if (r.ok) {
           const next = URL.createObjectURL(await r.blob());
           image.src = next; await image.decode().catch(() => {}); video.hidden = true; image.hidden = false;
-          URL.revokeObjectURL(last); last = next; text.textContent = "Video-ul nu merge acum, așa că vezi imagini pe rând.";
+          URL.revokeObjectURL(last); last = next; text.textContent = noTool ? "Lipsește ffmpeg.exe de lângă Velvet, așa că vezi imagini pe rând. Descarcă din nou Velvet și dezarhivează tot folderul." : "Video-ul nu merge acum, așa că vezi imagini pe rând.";
         } else text.textContent = "Ecranul nu poate fi citit acum. Poate PC-ul e blocat.";
       } catch { text.textContent = "PC-ul nu răspunde. Reîncerc…"; }
       await pauseFor(600);
@@ -3241,7 +3243,7 @@ const serverBox = make("div"); let serverShown = "", serverAsking = false;
 function showServer(f) {
   const text = JSON.stringify(f); if (text === serverShown || serverBox.querySelector(".sure")) return; serverShown = text; // nu stricam o confirmare inceputa
   const rows = f.servers.map(s => {
-    const join = async () => { if (await api("POST", "/api/fivem/join", { query: { address: s.address }, error: "Nu am putut porni FiveM." })) toast("FiveM intră pe server…"); };
+    const join = async () => { const r = await api("POST", "/api/fivem/join", { query: { address: s.address }, error: "Nu am putut porni FiveM." }); if (r) toast((await r.json()).status === "wait" ? "FiveM se încarcă. Intru pe server când e gata, nu mai apăsa." : "FiveM intră pe server…", 5000); };
     const can = s.online && f.can;
     // Cu FiveM pornit, intrarea te poate scoate de unde esti acum: cerem a doua atingere.
     const b = can && f.playing ? sureButton("choice", GAME, `Intră pe ${s.name}`, join) : make("button", { className: "choice", onclick: can ? join : () => openServer(s) }, icon(GAME), make("span", { textContent: can ? `Intră pe ${s.name}` : s.name }));
@@ -3762,6 +3764,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-28", "Velvet nou pentru PC", "Ecranul PC-ului se vede fluid și intrarea pe serverul FiveM așteaptă jocul. Descarcă din nou Velvet din pagina PC.", "site"],
   ["2026-12-28", "Scanezi codul PC-ului din site", "La PC, apasă „Conectează PC-ul” și îndreaptă camera spre codul QR din Velvet.", "site"],
   ["2026-12-28", "Luna ta în muzică", "Minutele, artistul și piesa lunii, cu o poză gata de trimis. Pe Acasă, la „Pentru tine”.", "site"],
   ["2026-12-28", "Ghicește piesa", "Cinci mostre, patru variante, puncte pentru viteză. Poți provoca un prieten prin link.", "site"],
