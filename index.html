@@ -1062,7 +1062,10 @@ const away = (() => {
   const plainKey = () => { try { return read(HOMEKEY, "") || new URL(data.home).searchParams.get("k") || ""; } catch { return ""; } };
   const TELKEY = "velvet-telefon"; let outside = false;
   /** Numarul acestui telefon; PC-ul il tine minte dupa ce apesi „Da” acasa. */
-  const phoneId = () => { let t = read(TELKEY, ""); if (!/^[0-9a-f]{32}$/.test(t)) { t = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); keep(TELKEY, t); } return t; };
+  let phoneNow = ""; const phoneCookie = () => document.cookie.match(/(?:^|; )velvet-telefon=([0-9a-f]{32})(?:;|$)/)?.[1] ?? "";
+  /** Codul scurt, acelasi pe telefon si pe PC. */
+  const phoneCode = async () => { const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("velvet-telefon:" + phoneId())), 0, 4)].map(x => x.toString(16).padStart(2, "0")).join("").toUpperCase(); return h.slice(0, 4) + "-" + h.slice(4); };
+  const phoneId = () => { let t = phoneNow || read(TELKEY, "") || phoneCookie(); if (!/^[0-9a-f]{32}$/.test(t)) { t = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); } if (!phoneNow) { phoneNow = t; keep(TELKEY, t); document.cookie = "velvet-telefon=" + t + "; path=/; max-age=34560000; secure; samesite=strict"; } return t; };
   const homeKey = () => { const k = plainKey(); return k && outside ? k + "." + phoneId() : k; };
   /** Adresa din oras sta criptata in TXT-ul numelui de acasa; doar cine are cheia PC-ului o poate citi. */
   async function awayAddress() {
@@ -1090,7 +1093,7 @@ const away = (() => {
     } catch { return "nu"; }
   }
   /** Ai plecat de acasa (sau ai ajuns) cu pagina PC deschisa: o deschidem din nou pe calea buna. */
-  let moving = false, pcLostAt = 0;
+  let moving = false, pcLostAt = 0, pcAsks = false;
   async function moved() {
     if (moving || document.hidden || !CASA || !$("viewPc").querySelector("iframe")) return; moving = true;
     const alive = async () => { try { return (await real(CASA + "/api/state?" + new URLSearchParams({ k: homeKey() }), { cache: "no-store", signal: AbortSignal.timeout(6000) })).ok; } catch { return false; } };
@@ -1108,9 +1111,9 @@ const away = (() => {
     clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
     const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: pc });
     if (!CASA || !homeKey()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, apasă „Conectează PC-ul” și scanează codul QR din Velvet. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
-    pcNote("Caut PC-ul…"); const way = await reach(() => { if (turn === pcTry && !box.hidden) pcNote("Nu ești acasă. Caut PC-ul prin internet…"); });
+    if (!pcAsks) pcNote("Caut PC-ul…"); const way = await reach(() => { if (!pcAsks && turn === pcTry && !box.hidden) pcNote("Nu ești acasă. Caut PC-ul prin internet…"); });
     if (turn !== pcTry || box.hidden) return;
-    if (way === "neaprobat") { pcNote("PC-ul e pornit, dar telefonul acesta nu are încă voie din oraș. Când ești acasă, deschide PC de aici, pe Wi-Fi, și apasă „Da” pe calculator.", again()); return; }
+    pcAsks = way === "neaprobat"; if (pcAsks) { pcNote(`PC-ul e pornit și întreabă dacă telefonul acesta are voie. Pe ecranul PC-ului apasă „DA, îi dau voie”, dacă arată codul ${await phoneCode()}. Pagina intră apoi singură.`, again()); pcLeft = setTimeout(pc, 4000); return; }
     if (way === "nu" && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
     if (way === "nu") { pcNote("Nu găsesc PC-ul. Verifică să fie pornit, cu Velvet deschis. Ca să meargă și din oraș, deschide-l întâi o dată pe Wi-Fi-ul de acasă.", again()); return; }
     pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
@@ -3804,6 +3807,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-29", "Velvet 5: ascultă camera", "Auzi pe telefon ce prinde microfonul PC-ului și poți înregistra, după ce îi dai voie de pe PC. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
   ["2026-12-29", "Velvet 4: ecranul PC-ului pe tot telefonul", "La „Pe tot ecranul” vezi doar imaginea PC-ului, întreagă, fără meniuri. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
   ["2026-12-29", "Velvet 3 pentru PC", "Miști din telefon volumul YouTube Music și ai un buton pentru extensia de Chrome. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
   ["2026-12-28", "Velvet nou pentru PC", "Ecranul PC-ului se vede fluid și intrarea pe serverul FiveM așteaptă jocul. Descarcă din nou Velvet din pagina PC.", "site"],
