@@ -958,7 +958,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798550952"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798551851"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1173,7 +1173,7 @@ const away = (() => {
     if (home) try { await real(home + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(4000) }); CASA = home; outside = false; return "acasa"; } catch { /* nu suntem acasa */ }
     const known = boxId(read(HOMEHOST, "")) ? read(LASTLINK, "") : "";
     if (goodLink(known)) try { const r = await real(known + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(5000) }); if (r.status === 403) return "neaprobat"; if (r.ok) { CASA = known; outside = true; return "oras"; } } catch { /* PC-ul are alta adresa acum */ }
-    if (home) say?.(); const link = await awayAddress(); if (!link) return "nu"; if (!home) keep(LASTLINK, link);
+    if (home) say?.(); const link = await awayAddress(); if (!link) return home ? "nu" : "porneste"; if (!home) keep(LASTLINK, link);
     try {
       const r = await real(link + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(12000) });
       if (r.status === 403) return "neaprobat"; if (!r.ok) return "nu"; CASA = link; outside = true; return "oras";
@@ -1198,17 +1198,18 @@ const away = (() => {
   let pcMiss = 0; function pcSoon() { if (document.hidden) { pcLeft = setTimeout(pcSoon, 2000); return; } pc(); }
   async function pc() {
     clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
+    const code = () => make("button", { textContent: "Scanează codul", onclick: scan });
     const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: () => { pcAsks = false; pcMiss = 0; pc(); } });
-    if (!pcPaired()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, apasă „Conectează PC-ul” și scanează codul QR din Velvet. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
+    if (!pcPaired()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Pe PC: clic dreapta pe iconița Velvet, „Acces din oraș…”. Apoi scanează de aici codul care apare. Merge și pe date mobile. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Scanează codul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
     if (!pcAsks) pcNote("Caut PC-ul…"); const way = await reach(() => { if (!pcAsks && turn === pcTry && !box.hidden) pcNote("Nu ești acasă. Caut PC-ul prin internet…"); });
     if (turn !== pcTry || box.hidden) return;
     if (way === "neaprobat") { pcAsks = true; pcNote(`PC-ul e pornit și întreabă dacă telefonul acesta are voie. Pe ecranul PC-ului apasă „DA, îi dau voie”, dacă arată codul ${await phoneCode()}. Pagina intră apoi singură.`, again()); pcLeft = setTimeout(pc, 4000); return; }
     if ((way === "nu" || way === "porneste") && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
-    if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Dacă abia a pornit, legătura din oraș e gata de obicei într-un minut, dar uneori durează și 20. Încerc singur în continuare." : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis.", again()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
+    if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Dacă abia a pornit, legătura din oraș e gata de obicei într-un minut, dar uneori durează și 20. Încerc singur în continuare." : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis.", again(), code()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
     pcAsks = false; pcMiss = 0;
     pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
     document.body.classList.remove("pcfull"); box.classList.add("framed"); box.replaceChildren(frame);
-    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; clearTimeout(pcLeft); pcLeft = setTimeout(pcSoon, 8000); pcNote("PC-ul nu a deschis pagina. Mai încerc singur. Dacă ține mult, conectează-l iar.", again(), make("button", { textContent: "Conectează PC-ul", onclick: scan })); }, 9000);
+    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; clearTimeout(pcLeft); pcLeft = setTimeout(pcSoon, 8000); pcNote("PC-ul nu a deschis pagina. Mai încerc singur. Dacă ține mult, conectează-l iar.", again(), code()); }, 9000);
   }
   // --- Muzica prin PC: o canta Velvet de acasa, iar sunetul vine aici ca flux. Cautarea si listele raman ale site-ului. ---
   const pcUrl = (path, extra = {}) => CASA + path + "?" + new URLSearchParams({ ...extra, k: homeKey() });
@@ -1740,7 +1741,7 @@ const away = (() => {
       const file = photo.files[0]; photo.value = ""; if (!file) return; said.textContent = "Citesc poza…";
       try { const img = await createImageBitmap(file); let words = ""; for (const most of [900, 1600, 500]) if (words ||= await look(img, img.width, img.height, most)) break; if (!words) said.textContent = "Nu văd un cod QR în poză. Fă una mai de aproape."; else got(words); } catch { said.textContent = "Poza nu s-a putut citi. Încearcă alta."; } } });
     const foot = make("div", {}, photo, actions(button("Fă sau alege o poză", () => photo.click()), button("Leagă fără cod", pair)), note("„Leagă fără cod” merge dacă ai mai deschis Velvet în browserul acesta. Imaginea camerei nu pleacă din telefon."));
-    funOpen("Conectează PC-ul", make("p", { textContent: "Pe PC, dă dublu clic pe iconița Velvet de lângă ceas. Apoi îndreaptă camera spre codul QR. Telefonul trebuie să fie pe același Wi-Fi." }), video, said, foot);
+    funOpen("Conectează PC-ul", make("p", { textContent: "Pe PC: clic dreapta pe iconița Velvet de lângă ceas, „Acces din oraș…”. Apoi îndreaptă camera spre codul QR. Merge și pe date mobile." }), video, said, foot);
     const none = why => { if (off) return; video.remove(); said.textContent = why; };
     if (!navigator.mediaDevices?.getUserMedia) { none("Browserul acesta nu dă voie la cameră. Fă o poză codului."); return; }
     try { const [cam] = await Promise.all([navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } }).then(s => { if (off) s.getTracks().forEach(t => t.stop()); return stream = s; }), qrReader()]); if (off) return; video.srcObject = cam; await video.play().catch(() => { }); }
@@ -3898,6 +3899,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-29", "Scanează codul direct din site", "Pe PC: Velvet 10, clic dreapta pe iconiță, „Acces din oraș…”. Aici: PC, „Scanează codul”. Merge și pe date mobile.", "site"],
   ["2026-12-29", "Velvet 9: versiunile noi apar repede", "Ca să-l iei: pe PC, închide Velvet din iconiță, pornește-l din nou, așteaptă un minut, apoi clic dreapta, „Instalează versiunea nouă”.", "site"],
   ["2026-12-29", "Setările tale, în contul Google", "Playlist-uri, „Salvează setările cu Google”. Pe alt telefon te conectezi la fel și le ai înapoi.", "site"],
   ["2026-12-29", "Velvet 8: extensia de Chrome, mai clar", "Pașii apar pe rând și vezi dacă o ai deja. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
