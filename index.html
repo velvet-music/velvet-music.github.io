@@ -892,7 +892,7 @@ const away = (() => {
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798470726"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798550346"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -3832,6 +3832,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-29", "Velvet 8: extensia de Chrome, mai clar", "Pașii apar pe rând și vezi dacă o ai deja. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
   ["2026-12-29", "Velvet 7: PC-ul de oriunde, pentru toți", "Instalează versiunea nouă pe PC, apoi clic dreapta pe iconița Velvet, „Acces din oraș…”, și scanează codul.", "site"],
   ["2026-12-29", "Velvet 6: setările se salvează singure", "Dacă se pierd, Velvet le pune la loc, iar telefonul rămâne conectat. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
   ["2026-12-29", "Telefonul își caută singur PC-ul", "Dacă PC-ul e oprit sau abia pornește, lasă pagina PC deschisă și se conectează singură.", "site"],
