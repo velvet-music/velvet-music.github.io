@@ -1107,18 +1107,21 @@ const away = (() => {
   }
   /** Velvet recunoaste browserul in care a mai fost deschis si trimite inapoi cheia, in partea de link care nu ajunge pe niciun server. */
   const pair = () => { sessionStorage.setItem("casa-cerut", "1"); location.href = "http://velvet.local:8765/?leaga=1"; };
+  /** Dupa o repornire a PC-ului, telefonul il cauta singur, dar numai cu pagina pe ecran. */
+  let pcMiss = 0; function pcSoon() { if (document.hidden) { pcLeft = setTimeout(pcSoon, 2000); return; } pc(); }
   async function pc() {
     clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
-    const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: pc });
+    const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: () => { pcAsks = false; pcMiss = 0; pc(); } });
     if (!CASA || !homeKey()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, apasă „Conectează PC-ul” și scanează codul QR din Velvet. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
     if (!pcAsks) pcNote("Caut PC-ul…"); const way = await reach(() => { if (!pcAsks && turn === pcTry && !box.hidden) pcNote("Nu ești acasă. Caut PC-ul prin internet…"); });
     if (turn !== pcTry || box.hidden) return;
-    pcAsks = way === "neaprobat"; if (pcAsks) { pcNote(`PC-ul e pornit și întreabă dacă telefonul acesta are voie. Pe ecranul PC-ului apasă „DA, îi dau voie”, dacă arată codul ${await phoneCode()}. Pagina intră apoi singură.`, again()); pcLeft = setTimeout(pc, 4000); return; }
+    if (way === "neaprobat") { pcAsks = true; pcNote(`PC-ul e pornit și întreabă dacă telefonul acesta are voie. Pe ecranul PC-ului apasă „DA, îi dau voie”, dacă arată codul ${await phoneCode()}. Pagina intră apoi singură.`, again()); pcLeft = setTimeout(pc, 4000); return; }
     if (way === "nu" && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
-    if (way === "nu") { pcNote("Nu găsesc PC-ul. Verifică să fie pornit, cu Velvet deschis. Ca să meargă și din oraș, deschide-l întâi o dată pe Wi-Fi-ul de acasă.", again()); return; }
+    if (way === "nu") { pcAsks = true; pcNote("Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis.", again()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
+    pcAsks = false; pcMiss = 0;
     pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
     document.body.classList.remove("pcfull"); box.classList.add("framed"); box.replaceChildren(frame);
-    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; pcNote("PC-ul nu a deschis pagina. Încearcă din nou sau conectează-l iar.", again(), make("button", { textContent: "Conectează PC-ul", onclick: scan })); }, 9000);
+    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; clearTimeout(pcLeft); pcLeft = setTimeout(pcSoon, 8000); pcNote("PC-ul nu a deschis pagina. Mai încerc singur. Dacă ține mult, conectează-l iar.", again(), make("button", { textContent: "Conectează PC-ul", onclick: scan })); }, 9000);
   }
   // --- Muzica prin PC: o canta Velvet de acasa, iar sunetul vine aici ca flux. Cautarea si listele raman ale site-ului. ---
   const pcUrl = (path, extra = {}) => CASA + path + "?" + new URLSearchParams({ ...extra, k: homeKey() });
