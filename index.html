@@ -958,7 +958,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798552106"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798552311"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1429,7 +1429,7 @@ const away = (() => {
     document.body.classList.add("away"); document.body.classList.toggle("ios", apple); document.body.classList.toggle("speech", !!Speech);
     new MutationObserver(place).observe($("viewPlayer"), { attributes: true, attributeFilter: ["hidden"] }); const size = new ResizeObserver(place); for (const id of ["artBox", "mini"]) size.observe($(id)); $("musicPick").onchange = e => { const list = [...e.target.files]; e.target.value = ""; if (list.length) takeFiles(list); }; addEventListener("resize", place); setInterval(place, 500); place();
     document.addEventListener("visibilitychange", () => { if (document.hidden) remember(); else { renew(); watch(); } }); setInterval(watch, 5000); setTimeout(watch, 2500); renew();
-    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); stillPc(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); devCheck().catch(slip).then(() => greet("vizita")); if (firstTime) { try { localStorage.setItem("noutati", newsId(NEWS[0])); } catch { /* fara memorie */ } showNews(); } if (firstTime && !location.hash) setTimeout(() => { if (!document.querySelector("dialog[open]")) guide(); }, 1200); showAnswers(); askAnswers(true); funBegin().catch(slip); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
+    const said = sessionStorage.getItem("adus"); if (said) { sessionStorage.removeItem("adus"); toast(said); } backWhere(); stillPc(); setInterval(renew, 5000); receive(); signedIn(); paired(); shared(); if (new URLSearchParams(location.search).has("scan")) { history.replaceState(null, "", location.pathname); go("Pc"); setTimeout(scan, 700); } devCheck().catch(slip).then(() => greet("vizita")); if (firstTime) { try { localStorage.setItem("noutati", newsId(NEWS[0])); } catch { /* fara memorie */ } showNews(); } if (firstTime && !location.hash) setTimeout(() => { if (!document.querySelector("dialog[open]") && !fun.open) guide(); }, 1200); showAnswers(); askAnswers(true); funBegin().catch(slip); setInterval(askAnswers, 2000); document.addEventListener("visibilitychange", () => askAnswers(true)); new MutationObserver(pcRest).observe($("viewPc"), { attributes: true, attributeFilter: ["hidden"] });
   }
   // --- Ecranul ramane aprins cat timp site-ul e deschis in fata ---
   let lamp = null, lampAsk = false;
