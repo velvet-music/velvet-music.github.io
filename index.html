@@ -835,14 +835,18 @@ const away = (() => {
   let acc = read(ACC, null), bringing = false, checked = 0, rest = 0;
   const pass = () => { try { const p = JSON.parse(sessionStorage.getItem(PASS)); return p && p.until > Date.now() ? p.token : ""; } catch { return ""; } };
   function signIn() {
-    const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); sessionStorage.setItem("cont", state);
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); sessionStorage.setItem("cont", state); sessionStorage.removeItem("cont-fel");
     location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: CLIENT, redirect_uri: here(), response_type: "token", scope: READ, state, ...(!acc && { prompt: "select_account" }) });
   }
   function signedIn() {
     const q = new URLSearchParams(location.hash.slice(1)); if (!q.has("state") || !q.has("access_token") && !q.has("error")) return;
-    history.replaceState(null, "", location.pathname); const right = sessionStorage.getItem("cont"); sessionStorage.removeItem("cont");
+    history.replaceState(null, "", location.pathname); const right = sessionStorage.getItem("cont"), kind = sessionStorage.getItem("cont-fel"); sessionStorage.removeItem("cont"); sessionStorage.removeItem("cont-fel");
     if (!right || q.get("state") !== right) { toast("Conectarea nu a fost pornită de aici. Încearcă din nou."); return; }
     if (q.has("error")) { toast("Nu ai dat voie, deci nu am luat nimic."); return; }
+    if (kind === "nor") {
+      if (!(q.get("scope") ?? "").split(" ").includes(DRIVE)) { toast("Nu ai bifat voia pentru setări, deci nu am salvat nimic."); return; }
+      sessionStorage.setItem(CLOUDPASS, JSON.stringify({ token: q.get("access_token"), until: Date.now() + (Number(q.get("expires_in")) || 3600) * 1000 - 60000 })); keep(CLOUD, { ...read(CLOUD, {}), on: true }); cloudSync(true); return;
+    }
     sessionStorage.setItem(PASS, JSON.stringify({ token: q.get("access_token"), until: Date.now() + (Number(q.get("expires_in")) || 3600) * 1000 - 60000 })); bring(true); setTimeout(() => greet("cont"), 3000);
   }
   function signOut() {
@@ -891,8 +895,70 @@ const away = (() => {
     if (!CLIENT) return []; const has = acc || mine.linked.some(l => l.account);
     return [row(acc?.photo ? "cont" : "", acc?.name || (has ? "Contul tău YouTube" : "Conectează-te cu YouTube"), !has ? "Aduce playlisturile tale. Doar citire" : pass() ? "Se actualizează singur" : "Atinge pentru playlisturi noi și private", () => pass() ? bring(true) : signIn(), has ? [{ icon: MINUS, label: "Deconectează contul YouTube", run: signOut }] : [])];
   }
+  // --- Setarile, in contul Google al omului: un fisier ascuns in Drive-ul lui, pe care il vede numai site-ul acesta. Autorul nu are acces la el. ---
+  const DRIVE = "https://www.googleapis.com/auth/drive.appdata", CLOUD = "velvet-nor", CLOUDPASS = "velvet-nor-acces", CLOUDFILE = "velvet-setari.json"; let cloudBusy = false, cloudAt = 0;
+  const cloudPass = () => { try { const p = JSON.parse(sessionStorage.getItem(CLOUDPASS)); return p && p.until > Date.now() ? p.token : ""; } catch { return ""; } };
+  function cloudSignIn() {
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); sessionStorage.setItem("cont", state); sessionStorage.setItem("cont-fel", "nor");
+    location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: CLIENT, redirect_uri: here(), response_type: "token", scope: DRIVE, state, ...(!read(CLOUD, {}).on && { prompt: "select_account" }) });
+  }
+  /** Fara chei, conturi sau legatura cu PC-ul; ca la copia in fisier. Playlisturile din YouTube vin din contul lor. */
+  const cloudKeys = () => [...COPIED, SAVER, "versuri"];
+  function cloudData() {
+    const d = {};
+    for (const k of cloudKeys()) { let v = localStorage.getItem(k); if (v === null) continue; try { const o = JSON.parse(v); if (k === MINE) delete o.session; v = JSON.stringify(k === LINKED ? o.filter(l => !l.account) : o); } catch { continue; } d[k] = v; }
+    return d;
+  }
+  const cloudSig = async d => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(cloudKeys().map(k => d[k] ?? null)))))].map(x => x.toString(16).padStart(2, "0")).join("");
+  /** Doua telefoane cu lucruri diferite: listele se aduna, ca sa nu dispara nimic; la aspect castiga contul. */
+  function cloudMerge(ours, theirs) {
+    const out = { ...ours, ...theirs }, both = (k, join) => { if (ours[k] && theirs[k]) out[k] = JSON.stringify(join(JSON.parse(ours[k]), JSON.parse(theirs[k]))); }, byId = (a = [], b = []) => [...new Map([...a, ...b].map(l => [l.id, l])).values()];
+    if (ours[STORE]) out[STORE] = ours[STORE];
+    both(LINKED, byId); both("velvet-realizari", (a, b) => ({ ...a, ...b })); both("versuri", (a, b) => ({ ...a, ...b })); both("velvet-joc", (a, b) => (b.games ?? 0) >= (a.games ?? 0) ? { ...b, best: Math.max(a.best ?? 0, b.best ?? 0) } : { ...a, best: Math.max(a.best ?? 0, b.best ?? 0) });
+    both(MINE, (a, b) => ({ ...a, ...b, lists: byId(a.lists, b.lists), likes: { ...a.likes, ...b.likes }, searches: [...new Set([...a.searches ?? [], ...b.searches ?? []])].slice(0, 20), log: [...new Map([...a.log ?? [], ...b.log ?? []].map(x => [x.at + x.id, x])).values()].sort((x, y) => x.at - y.at).slice(-3000) }));
+    return out;
+  }
+  async function drive(path, more = {}) {
+    const r = await real("https://www.googleapis.com/" + path, { ...more, cache: "no-store", headers: { ...more.headers, Authorization: "Bearer " + cloudPass() }, signal: AbortSignal.timeout(30000) });
+    if (r.status === 401) sessionStorage.removeItem(CLOUDPASS); if (!r.ok) throw new Error(r.status === 403 ? "oprit" : String(r.status)); return r;
+  }
+  async function cloudPut(id, data) {
+    const rev = crypto.randomUUID(), body = JSON.stringify({ velvet: 1, rev, at: new Date().toISOString(), data });
+    if (id) await drive("upload/drive/v3/files/" + id + "?uploadType=media", { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
+    else { const cut = "velvet" + rev; await drive("upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + cut }, body: `--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: CLOUDFILE, parents: ["appDataFolder"] })}\r\n--${cut}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${cut}--` }); }
+    return rev;
+  }
+  async function cloudSync(loud) {
+    if (cloudBusy || frozen || !cloudPass()) return; cloudBusy = true; if (loud) toast("Caut setările tale…", 30000);
+    try {
+      const ours = cloudData(), sig = await cloudSig(ours), base = read(CLOUD, {}), dirty = sig !== base.sig; if (!loud && !dirty && Date.now() - cloudAt < 300000) return;
+      const id = (await (await drive("drive/v3/files?" + new URLSearchParams({ spaces: "appDataFolder", fields: "files(id)", orderBy: "modifiedTime desc", pageSize: "1", q: `name='${CLOUDFILE}'` }))).json()).files?.[0]?.id ?? "";
+      let there = null; if (id) { const got = await (await drive("drive/v3/files/" + encodeURIComponent(id) + "?alt=media")).json(); if (got?.velvet !== 1 || !got.data || typeof got.data !== "object") throw new Error("stricat"); there = { rev: got.rev, data: Object.fromEntries(cloudKeys().filter(k => typeof got.data[k] === "string" && (JSON.parse(got.data[k]), true)).map(k => [k, got.data[k]])) }; }
+      cloudAt = Date.now(); const done = (rev, s) => keep(CLOUD, { on: true, rev, sig: s, at: Date.now() });
+      if (!there || there.rev === base.rev) { if (!there || dirty) done(await cloudPut(id, ours), sig); else done(base.rev, sig); if (loud) { toast(there ? "Setările sunt la zi." : "Setările tale sunt salvate în contul Google."); loadLists(); } return; }
+      const next = base.rev && !dirty ? there.data : cloudMerge(ours, there.data), nextSig = await cloudSig(next);
+      if (nextSig !== sig && !loud && (want || via || document.querySelector("dialog[open]"))) { cloudAt = 0; return; }   // nu intrerupem muzica; mai incearca
+      const rev = nextSig === await cloudSig(there.data) ? there.rev : await cloudPut(id, next);
+      if (nextSig === sig) { done(rev, sig); if (loud) { toast("Setările sunt la zi."); loadLists(); } return; }
+      if (await cloudSig(cloudData()) !== sig) { cloudAt = 0; setTimeout(() => cloudSync(loud), 1500); return; }   // s-a schimbat ceva chiar acum; reluam
+      const old = cloudKeys().map(k => [k, localStorage.getItem(k)]), session = mine.session, account = mine.linked.filter(l => l.account);
+      try {
+        for (const [k, was] of old) { let v = next[k]; if (v === undefined) { if (base.rev && !dirty && was !== null && !(k === LINKED && account.length)) localStorage.removeItem(k); continue; } if (k === MINE) v = JSON.stringify({ ...JSON.parse(v), session }); if (k === LINKED) v = JSON.stringify([...account, ...JSON.parse(v)]); localStorage.setItem(k, v); }
+      } catch { for (const [k, v] of old) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); toast("Telefonul nu are loc pentru setările din cont. Nu am schimbat nimic."); return; }
+      done(rev, nextSig); frozen = true; sessionStorage.setItem("adus", "Setările tale sunt aici."); sessionStorage.setItem("unde", JSON.stringify([view, Math.round(scrollY), 0])); location.reload();
+    } catch (e) { if (loud) toast(e.message === "oprit" ? "Google nu a primit setările acum. Încearcă mai târziu." : e.message === "stricat" ? "Copia din cont nu se poate citi. Nu am schimbat nimic." : "Nu am putut salva setările. Verifică internetul și încearcă din nou.", 5000); }
+    finally { cloudBusy = false; }
+  }
+  function cloudOff() {
+    if (!confirm("Oprești salvarea în Google? Setările rămân și în telefon, și în contul tău.")) return; sessionStorage.removeItem(CLOUDPASS); localStorage.removeItem(CLOUD); loadLists(); toast("Salvarea în Google e oprită.");
+  }
+  function cloudRow() {
+    const c = read(CLOUD, {}), when = c.at ? new Date(c.at).toLocaleString("ro", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    return row("", c.on ? "Setările tale, în Google" : "Salvează setările cu Google", !c.on ? "Le ai și pe alt telefon, sau dacă se șterg de aici" : cloudPass() ? "Se salvează singure" + (when && " · " + when) : (when ? "Salvate " + when + ". " : "") + "Atinge ca să le salvezi iar", () => cloudPass() ? cloudSync(true) : cloudSignIn(), c.on ? [{ icon: MINUS, label: "Oprește salvarea în Google", run: cloudOff }] : []);
+  }
+  setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798550346"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798550666"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1683,7 +1749,7 @@ const away = (() => {
     timer = setInterval(async () => { if (off || busy || !video.videoWidth) return; busy = true; try { if (got(await look(video, video.videoWidth, video.videoHeight, turn++ % 2 ? 960 : 640))) clearInterval(timer); } catch { /* cadrul urmator */ } finally { busy = false; } }, 160);
   }
 
-  return { account, funBox, answerBox, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
+  return { account, cloudRow, funBox, answerBox, saverGroup, spotifyRow, devGroup, share, wake, listen, thumb, section, look: { theme: "auto", ...read(LOOKS, {}) }, begin, pc, choose: s => { coming = songOf(s); }, home: () => data.home, at: () => data.at, label, pick, live: () => pcUrl("/api/listen/live.m3u8", { t: Date.now() }), art: hd => via ? pcUrl("/api/art", { ...(hd && { hd: "true" }), t: Date.now() }) : isFile() ? files.get(queue[at].id).cover || "icon.png" : queue[at] ? `https://i.ytimg.com/vi/${queue[at].id}/${hd ? "maxresdefault" : "mqdefault"}.jpg` : "" };
 })();
 </script>
 <script>
@@ -2997,7 +3063,7 @@ function showLook() {
     group("Meniul de jos", ...order(TABS, ui.tabs, ui.noTabs, (tabs, noTabs) => setLook({ tabs, noTabs }))),
     group("Pagina de pornire", choice(ui.tabs.filter(t => !ui.noTabs.includes(t)).map(t => [t, TABS[t]]), ui.start, start => setLook({ start }))),
     make("div", { className: "actions" }, make("button", { textContent: "Noutăți", onclick: () => { $("uiSheet").close(); openNews(); } })),
-    away.saverGroup(), ...away.devGroup(), make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
+    away.cloudRow(), away.saverGroup(), ...away.devGroup(), make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
     sureButton("danger", "", "Revino la aspectul inițial", () => { coverHue = null; setLook(Object.fromEntries(Object.keys(ui).map(k => [k, undefined]))); }));
   const chips = $("uiBody").children[7].querySelectorAll(".tags button");
   Object.keys(CHIPS).forEach((id, i) => { const on = !ui.noChips.includes(id); chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on); chips[i].onclick = () => setLook({ noChips: toggle(ui.noChips, id) }); });
@@ -3666,7 +3732,7 @@ function showLists() {
     const open = p => row(p.songs?.[0]?.id, p.name, !p.songs ? "Se încarcă melodiile…" : count(p.songs.length),
       () => { openList = p.id; enter(page); showLists(); page.scrollTop = 0; askSync(); });
     page.replaceChildren(make("h2", { textContent: "Playlist-uri" }),
-      ...away.account(), ...(away.home() ? [row("", "Actualizează muzica", "Merge acasă: deschide Velvet și atinge „Ia muzica cu tine”", () => { location.href = away.home(); })] : []),
+      ...away.account(), away.cloudRow(), ...(away.home() ? [row("", "Actualizează muzica", "Merge acasă: deschide Velvet și atinge „Ia muzica cu tine”", () => { location.href = away.home(); })] : []),
       row("", "Statisticile tale", "Topul tău pe săptămână și pe lună", () => { openList = "stats"; enter(page); showStats(); page.scrollTop = 0; }),
       ...away.section(auto.filter(p => p.id === "fisiere").map(open)), ...(auto.some(p => p.id !== "fisiere") ? [make("h3", { textContent: "Făcute automat" }), ...auto.filter(p => p.id !== "fisiere").map(p => p.songs.length ? open(p)
         : row("", p.name, p.id === "auto-top" ? "Apare după ce asculți o piesă de două ori" : "Apare la două săptămâni după ce ai ascultat ceva", () => toast("Încă nu are melodii.")))] : []),
@@ -3832,6 +3898,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-29", "Setările tale, în contul Google", "Playlist-uri, „Salvează setările cu Google”. Pe alt telefon te conectezi la fel și le ai înapoi.", "site"],
   ["2026-12-29", "Velvet 8: extensia de Chrome, mai clar", "Pașii apar pe rând și vezi dacă o ai deja. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
   ["2026-12-29", "Velvet 7: PC-ul de oriunde, pentru toți", "Instalează versiunea nouă pe PC, apoi clic dreapta pe iconița Velvet, „Acces din oraș…”, și scanează codul.", "site"],
   ["2026-12-29", "Velvet 6: setările se salvează singure", "Dacă se pierd, Velvet le pune la loc, iar telefonul rămâne conectat. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
