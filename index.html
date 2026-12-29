@@ -1058,9 +1058,12 @@ const away = (() => {
   }
 
   // --- Pagina PC: acasa direct, iar din alta parte prin legatura pornita de Velvet, doar pentru telefoanele aprobate pe PC ---
-  const HOMEKEY = "velvet-casa", HOMEHOST = "velvet-gazda", goodHost = h => /^[a-z0-9-]{1,63}\.duckdns\.org$/.test(h); let CASA = goodHost(read(HOMEHOST, "")) ? "https://" + read(HOMEHOST, "") + ":8767" : ""; let pcTry = 0, pcLeft = 0, pcSaid = false;
+  const HOMEKEY = "velvet-casa", HOMEHOST = "velvet-gazda", goodHost = h => /^[a-z0-9-]{1,63}\.duckdns\.org$/.test(h), boxId = h => /^[0-9a-f]{32}$/.test(h), goodHome = h => goodHost(h) || boxId(h), LASTLINK = "velvet-legatura", goodLink = l => /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(l);
+  /** PC-urile fara nume DuckDNS se gasesc mereu prin internet; tinem minte ultima adresa buna. */
+  const homeUrl = h => goodHost(h) ? "https://" + h + ":8767" : boxId(h) && goodLink(read(LASTLINK, "")) ? read(LASTLINK, "") : ""; let CASA = homeUrl(read(HOMEHOST, "")); let pcTry = 0, pcLeft = 0, pcSaid = false;
   const plainKey = () => { try { return read(HOMEKEY, "") || new URL(data.home).searchParams.get("k") || ""; } catch { return ""; } };
-  const TELKEY = "velvet-telefon"; let outside = false;
+  const TELKEY = "velvet-telefon"; let outside = boxId(read(HOMEHOST, "")); const pcPaired = () => goodHome(read(HOMEHOST, "")) && !!plainKey();
+  const setHome = (key, host) => { keep(HOMEKEY, key); keep(HOMEHOST, host); keep(LASTLINK, ""); CASA = homeUrl(host); outside = boxId(host); };
   /** Numarul acestui telefon; PC-ul il tine minte dupa ce apesi „Da” acasa. */
   let phoneNow = ""; const phoneCookie = () => document.cookie.match(/(?:^|; )velvet-telefon=([0-9a-f]{32})(?:;|$)/)?.[1] ?? "";
   /** Codul scurt, acelasi pe telefon si pe PC. */
@@ -1069,8 +1072,24 @@ const away = (() => {
   const homeKey = () => { const k = plainKey(); return k && outside ? k + "." + phoneId() : k; };
   /** Adresa din oras sta criptata in TXT-ul numelui de acasa; doar cine are cheia PC-ului o poate citi. */
   async function awayAddress() {
-    const host = read(HOMEHOST, ""), key = plainKey(); if (!goodHost(host) || !key) return "";
+    const host = read(HOMEHOST, ""), key = plainKey(); if (!goodHome(host) || !key) return "";
     const secret = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("velvet-oras:" + key)), "AES-GCM", false, ["decrypt"]);
+    if (boxId(host)) {
+      const bytes = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)); let best = "", at = 0;
+      try {
+        const r = await real("https://ntfy.sh/velvet-" + host + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout(8000) }); if (!r.ok) return "";
+        for (const line of (await r.text()).split("\n").filter(Boolean).slice(-20)) try {
+          // Cutia o poate vedea oricine ii stie numele, deci conteaza numai ce a semnat chiar PC-ul acesta.
+          const m = String(JSON.parse(line).message).match(/^v2~([\w-]{87})~([\w-]{86})~(v1\.([\w-]{40,300}))$/); if (!m) continue; const pub = bytes(m[1]);
+          if ([...new Uint8Array(await crypto.subtle.digest("SHA-256", pub), 0, 16)].map(x => x.toString(16).padStart(2, "0")).join("") !== host) continue;
+          const who = await crypto.subtle.importKey("raw", pub, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+          if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, who, bytes(m[2]), new TextEncoder().encode("velvet-oras:" + m[3]))) continue;
+          const raw = bytes(m[4]), [link, time] = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, secret, raw.slice(12))).split("|");
+          if (goodLink(link) && +time >= at) { best = link; at = +time; }
+        } catch { /* randul acesta nu e bun */ }
+      } catch { /* serviciul nu raspunde */ }
+      return best;
+    }
     for (const ask of ["https://dns.google/resolve?type=TXT&name=", "https://cloudflare-dns.com/dns-query?type=TXT&name="]) try {
       const r = await real(ask + host, { headers: { accept: "application/dns-json" }, cache: "no-store", signal: AbortSignal.timeout(6000) });
       for (const a of (await r.json()).Answer ?? []) {
@@ -1084,13 +1103,15 @@ const away = (() => {
   }
   /** Gaseste PC-ul: "acasa", "oras", "neaprobat" sau "nu". Dupa ea, CASA si homeKey() sunt cele bune. */
   async function reach(say) {
-    const home = goodHost(read(HOMEHOST, "")) ? "https://" + read(HOMEHOST, "") + ":8767" : ""; if (!home || !plainKey()) return "nu";
-    try { await real(home + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(4000) }); CASA = home; outside = false; return "acasa"; } catch { /* nu suntem acasa */ }
-    say?.(); const link = await awayAddress(); if (!link) return "nu";
+    const home = goodHost(read(HOMEHOST, "")) ? "https://" + read(HOMEHOST, "") + ":8767" : ""; if (!pcPaired()) return "nu";
+    if (home) try { await real(home + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(4000) }); CASA = home; outside = false; return "acasa"; } catch { /* nu suntem acasa */ }
+    const known = boxId(read(HOMEHOST, "")) ? read(LASTLINK, "") : "";
+    if (goodLink(known)) try { const r = await real(known + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(5000) }); if (r.status === 403) return "neaprobat"; if (r.ok) { CASA = known; outside = true; return "oras"; } } catch { /* PC-ul are alta adresa acum */ }
+    if (home) say?.(); const link = await awayAddress(); if (!link) return "nu"; if (!home) keep(LASTLINK, link);
     try {
       const r = await real(link + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(12000) });
       if (r.status === 403) return "neaprobat"; if (!r.ok) return "nu"; CASA = link; outside = true; return "oras";
-    } catch { return "nu"; }
+    } catch { return "porneste"; }
   }
   /** Ai plecat de acasa (sau ai ajuns) cu pagina PC deschisa: o deschidem din nou pe calea buna. */
   let moving = false, pcLostAt = 0, pcAsks = false;
@@ -1112,12 +1133,12 @@ const away = (() => {
   async function pc() {
     clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
     const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: () => { pcAsks = false; pcMiss = 0; pc(); } });
-    if (!CASA || !homeKey()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, apasă „Conectează PC-ul” și scanează codul QR din Velvet. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
+    if (!pcPaired()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, apasă „Conectează PC-ul” și scanează codul QR din Velvet. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
     if (!pcAsks) pcNote("Caut PC-ul…"); const way = await reach(() => { if (!pcAsks && turn === pcTry && !box.hidden) pcNote("Nu ești acasă. Caut PC-ul prin internet…"); });
     if (turn !== pcTry || box.hidden) return;
     if (way === "neaprobat") { pcAsks = true; pcNote(`PC-ul e pornit și întreabă dacă telefonul acesta are voie. Pe ecranul PC-ului apasă „DA, îi dau voie”, dacă arată codul ${await phoneCode()}. Pagina intră apoi singură.`, again()); pcLeft = setTimeout(pc, 4000); return; }
-    if (way === "nu" && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
-    if (way === "nu") { pcAsks = true; pcNote("Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis.", again()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
+    if ((way === "nu" || way === "porneste") && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
+    if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Dacă abia a pornit, legătura din oraș e gata de obicei într-un minut, dar uneori durează și 20. Încerc singur în continuare." : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis.", again()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
     pcAsks = false; pcMiss = 0;
     pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
     document.body.classList.remove("pcfull"); box.classList.add("framed"); box.replaceChildren(frame);
@@ -1148,7 +1169,7 @@ const away = (() => {
   function viaPc(on) {
     if (on === via) return true;
     if (on) {
-      if (!CASA || !homeKey()) { toast("Întâi te recunoaște PC-ul. Apoi apasă din nou.", 5000); sessionStorage.removeItem("casa-cerut"); command("pause"); go("Pc"); return false; }
+      if (pcPaired() && !CASA) { toast("Caut PC-ul. Apasă din nou după ce apare.", 5000); command("pause"); go("Pc"); return false; } if (!CASA || !homeKey()) { toast("Întâi te recunoaște PC-ul. Apoi apasă din nou.", 5000); sessionStorage.removeItem("casa-cerut"); command("pause"); go("Pc"); return false; }
       silence(); via = true; sessionStorage.setItem(ONPC, "1"); shownOn = ""; document.body.classList.add("file"); // PC-ul nu porneste nimic singur: canta abia piesa aleasa dupa comutare
     } else {
       real(pcUrl("/api/cmd", { c: "pause" }), { method: "POST" }).catch(() => { }); via = false; sessionStorage.removeItem(ONPC); document.body.classList.toggle("file", isFile()); screen();
@@ -1176,10 +1197,10 @@ const away = (() => {
   /** Plecat de pe pagina PC: dupa un minut nu mai intreaba PC-ul degeaba. */
   function pcRest() { clearTimeout(pcLeft); if ($("viewPc").hidden) pcLeft = setTimeout(() => { $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(); }, 60000); }
   function paired() {
-    const m = location.hash.match(/^#casa=([\w-]{8,128})&gazda=([a-z0-9.-]{1,80})$/); if (!m) return; history.replaceState(null, "", location.pathname); if (!goodHost(m[2])) return;
+    const m = location.hash.match(/^#casa=([\w-]{8,128})&gazda=([a-z0-9.-]{1,80})$/); if (!m) return; history.replaceState(null, "", location.pathname); if (!goodHome(m[2])) return;
     // Un link primit de la altcineva nu are voie sa lege pe ascuns site-ul de PC-ul lui.
-    const asked = sessionStorage.getItem("casa-cerut"); sessionStorage.removeItem("casa-cerut"); if (!asked && !confirm(`Legi site-ul de PC-ul „${m[2]}”? Continuă doar dacă e al tău.`)) return;
-    keep(HOMEKEY, m[1]); keep(HOMEHOST, m[2]); CASA = "https://" + m[2] + ":8767"; go("Pc");
+    const asked = sessionStorage.getItem("casa-cerut"); sessionStorage.removeItem("casa-cerut"); if (!asked && !confirm(boxId(m[2]) ? "Legi site-ul de PC-ul al cărui cod l-ai scanat? Continuă doar dacă e al tău." : `Legi site-ul de PC-ul „${m[2]}”? Continuă doar dacă e al tău.`)) return;
+    setHome(m[1], m[2]); go("Pc");
   }
 
   // --- Developer: apare doar in browserul deblocat cu linkul secret; aici sta numai amprenta lui. Panoul arata si schimba doar lucruri din browserul acesta. ---
@@ -1220,7 +1241,7 @@ const away = (() => {
   function devFacts() {
     const size = k => Math.round((localStorage.getItem(k)?.length ?? 0) / 1024), total = Object.keys(localStorage).reduce((n, k) => n + size(k), 0);
     return [["Versiune", +MADE ? new Date(MADE * 1000).toLocaleString("ro", { dateStyle: "medium", timeStyle: "short" }) : "?"], ["Player YouTube", !frame ? "nepornit" : (ready ? "gata" : "se încarcă") + ", stare " + state], ["Se aude", label()], ["Ecran ținut pornit", !navigator.wakeLock ? "browserul nu știe" : lamp && !lamp.released ? "da" : "nu"],
-      ["Cont YouTube", acc ? (pass() ? "conectat" : "acces expirat") : "neconectat"], ["Cheie de căutare", read(KEYNAME, "") ? "a ta" : SITEKEY ? "a site-ului" : "lipsește"], ["PC", CASA && homeKey() ? "legat" : "nelegat"], ["Playlisturi", `${mine.lists.length} proprii, ${mine.linked.length} din YouTube`], ["Fișiere în telefon", String(files.size)], ["Memorie browser", total + " KB din ~5000"],
+      ["Cont YouTube", acc ? (pass() ? "conectat" : "acces expirat") : "neconectat"], ["Cheie de căutare", read(KEYNAME, "") ? "a ta" : SITEKEY ? "a site-ului" : "lipsește"], ["PC", pcPaired() ? "legat" : "nelegat"], ["Playlisturi", `${mine.lists.length} proprii, ${mine.linked.length} din YouTube`], ["Fișiere în telefon", String(files.size)], ["Memorie browser", total + " KB din ~5000"],
       ["Ecran", `${innerWidth}×${innerHeight}, x${devicePixelRatio}`], ["Browser", navigator.userAgent.match(/(CriOS|FxiOS|Edg|Chrome|Version|Firefox)\/[\d.]+/)?.[0] ?? "?"]];
   }
   async function devTests(out) {
@@ -1636,8 +1657,9 @@ const away = (() => {
   const qrReader = () => reader ??= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "qr.js"; s.onload = () => window.jsQR ? ok(window.jsQR) : no(new Error("qr")); s.onerror = () => { s.remove(); no(new Error("qr")); }; document.head.append(s); }).catch(e => { reader = null; throw e; });
   /** Codul din fereastra Velvet: http://adresa-de-acasa:8765/?k=cheia&g=numele public. Orice altceva e refuzat. */
   function qrVelvet(words) {
-    let u; try { u = new URL(words); } catch { return null; } const k = u.searchParams.get("k") ?? "", g = u.searchParams.get("g") ?? "";
-    return u.protocol === "http:" && u.pathname === "/" && /(\.local|^10(\.\d+){3}|^192\.168(\.\d+){2}|^172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/.test(u.hostname) && /^[0-9a-f]{32}$/.test(k) ? { key: k, host: goodHost(g) ? g : "", link: u.href } : null;
+    let u; try { u = new URL(words); } catch { return null; } const site = u.origin === location.origin && u.hash.match(/^#casa=([0-9a-f]{32})&gazda=([a-z0-9.-]{1,80})$/); if (site) return goodHome(site[2]) ? { key: site[1], host: site[2], link: u.href } : null;
+    const k = u.searchParams.get("k") ?? "", g = u.searchParams.get("g") ?? "";
+    return u.protocol === "http:" && u.pathname === "/" && /(\.local|^10(\.\d+){3}|^192\.168(\.\d+){2}|^172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/.test(u.hostname) && /^[0-9a-f]{32}$/.test(k) ? { key: k, host: goodHome(g) ? g : "", link: u.href } : null;
   }
   async function scan() {
     let stream = null, off = false, busy = false, timer = 0, toldAt = 0; funClose(() => { off = true; clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); });
@@ -1645,8 +1667,8 @@ const away = (() => {
     const look = async (from, w, h, most) => { const jsQR = await qrReader(), s = Math.min(1, most / Math.max(w, h)); canvas.width = Math.round(w * s); canvas.height = Math.round(h * s); g.drawImage(from, 0, 0, canvas.width, canvas.height); return jsQR(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" })?.data ?? ""; };
     const got = words => {
       if (off || !words) return false; const c = qrVelvet(words); if (!c) { if (Date.now() - toldAt > 2500) { toldAt = Date.now(); said.textContent = "Ăsta nu e codul din Velvet. Caută-l în fereastra Velvet de pe PC."; } return false; }
-      if (!c.host) { funClose(null); video.remove(); said.textContent = "Am citit codul, dar PC-ul acesta nu are încă adresă pentru site. Îl poți controla din pagina lui, pe același Wi-Fi."; foot.replaceChildren(actions(button("Deschide pagina PC-ului", () => { location.href = c.link; }, true), button("Scanează din nou", scan))); return true; }
-      keep(HOMEKEY, c.key); keep(HOMEHOST, c.host); CASA = "https://" + c.host + ":8767"; navigator.vibrate?.(60); fun.close(); toast("Cod citit. Conectez PC-ul…"); pcTry++; $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(); go("Pc"); pc(); return true;
+      if (!c.host) { funClose(null); video.remove(); said.textContent = "Am citit codul, dar PC-ul acesta nu e pornit pentru site. Pe PC: clic dreapta pe iconița Velvet, „Acces din oraș…” (Velvet 7 sau mai nou). Până atunci îl controlezi din pagina lui, pe același Wi-Fi."; foot.replaceChildren(actions(button("Deschide pagina PC-ului", () => { location.href = c.link; }, true), button("Scanează din nou", scan))); return true; }
+      setHome(c.key, c.host); navigator.vibrate?.(60); fun.close(); toast("Cod citit. Conectez PC-ul…"); pcTry++; $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(); go("Pc"); pc(); return true;
     };
     const photo = make("input", { type: "file", accept: "image/*", hidden: true, onchange: async () => {
       const file = photo.files[0]; photo.value = ""; if (!file) return; said.textContent = "Citesc poza…";
@@ -3810,6 +3832,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-29", "Velvet 7: PC-ul de oriunde, pentru toți", "Instalează versiunea nouă pe PC, apoi clic dreapta pe iconița Velvet, „Acces din oraș…”, și scanează codul.", "site"],
   ["2026-12-29", "Velvet 6: setările se salvează singure", "Dacă se pierd, Velvet le pune la loc, iar telefonul rămâne conectat. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
   ["2026-12-29", "Telefonul își caută singur PC-ul", "Dacă PC-ul e oprit sau abia pornește, lasă pagina PC deschisă și se conectează singură.", "site"],
   ["2026-12-29", "Velvet 5: ascultă camera", "Auzi pe telefon ce prinde microfonul PC-ului și poți înregistra, după ce îi dai voie de pe PC. Pe PC: clic dreapta pe iconița Velvet, „Instalează versiunea nouă”.", "site"],
