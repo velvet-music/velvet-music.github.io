@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Velvet">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://*.duckdns.org:8767 https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com https://*.duckdns.org:8767; connect-src https:; media-src blob: https://*.duckdns.org:8767 https://audio-ssl.itunes.apple.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://*.duckdns.org:8767 https://*.trycloudflare.com https://i.ytimg.com https://*.googleusercontent.com https://*.ggpht.com data: blob:; frame-src https://www.youtube.com https://*.duckdns.org:8767 https://*.trycloudflare.com; connect-src https:; media-src blob: https://*.duckdns.org:8767 https://*.trycloudflare.com https://audio-ssl.itunes.apple.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -1057,9 +1057,46 @@ const away = (() => {
     Object.assign(video.style, { width: w + "px", height: h + "px", left: r.left + r.width / 2 - w / 2 + "px", top: r.top + r.height / 2 - h / 2 + "px" });
   }
 
-  // --- Pagina PC: merge doar acasa ---
+  // --- Pagina PC: acasa direct, iar din alta parte prin legatura pornita de Velvet, doar pentru telefoanele aprobate pe PC ---
   const HOMEKEY = "velvet-casa", HOMEHOST = "velvet-gazda", goodHost = h => /^[a-z0-9-]{1,63}\.duckdns\.org$/.test(h); let CASA = goodHost(read(HOMEHOST, "")) ? "https://" + read(HOMEHOST, "") + ":8767" : ""; let pcTry = 0, pcLeft = 0, pcSaid = false;
-  const homeKey = () => { try { return read(HOMEKEY, "") || new URL(data.home).searchParams.get("k") || ""; } catch { return ""; } };
+  const plainKey = () => { try { return read(HOMEKEY, "") || new URL(data.home).searchParams.get("k") || ""; } catch { return ""; } };
+  const TELKEY = "velvet-telefon"; let outside = false;
+  /** Numarul acestui telefon; PC-ul il tine minte dupa ce apesi „Da” acasa. */
+  const phoneId = () => { let t = read(TELKEY, ""); if (!/^[0-9a-f]{32}$/.test(t)) { t = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); keep(TELKEY, t); } return t; };
+  const homeKey = () => { const k = plainKey(); return k && outside ? k + "." + phoneId() : k; };
+  /** Adresa din oras sta criptata in TXT-ul numelui de acasa; doar cine are cheia PC-ului o poate citi. */
+  async function awayAddress() {
+    const host = read(HOMEHOST, ""), key = plainKey(); if (!goodHost(host) || !key) return "";
+    const secret = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("velvet-oras:" + key)), "AES-GCM", false, ["decrypt"]);
+    for (const ask of ["https://dns.google/resolve?type=TXT&name=", "https://cloudflare-dns.com/dns-query?type=TXT&name="]) try {
+      const r = await real(ask + host, { headers: { accept: "application/dns-json" }, cache: "no-store", signal: AbortSignal.timeout(6000) });
+      for (const a of (await r.json()).Answer ?? []) {
+        const m = String(a.data).replace(/["\s]/g, "").match(/^v1\.([\w-]{40,300})$/); if (!m) continue;
+        const raw = Uint8Array.from(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+        const link = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, secret, raw.slice(12)));
+        if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(link)) return link;
+      }
+    } catch { /* incercam la celalalt */ }
+    return "";
+  }
+  /** Gaseste PC-ul: "acasa", "oras", "neaprobat" sau "nu". Dupa ea, CASA si homeKey() sunt cele bune. */
+  async function reach(say) {
+    const home = goodHost(read(HOMEHOST, "")) ? "https://" + read(HOMEHOST, "") + ":8767" : ""; if (!home || !plainKey()) return "nu";
+    try { await real(home + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(4000) }); CASA = home; outside = false; return "acasa"; } catch { /* nu suntem acasa */ }
+    say?.(); const link = await awayAddress(); if (!link) return "nu";
+    try {
+      const r = await real(link + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      if (r.status === 403) return "neaprobat"; if (!r.ok) return "nu"; CASA = link; outside = true; return "oras";
+    } catch { return "nu"; }
+  }
+  /** Ai plecat de acasa (sau ai ajuns) cu pagina PC deschisa: o deschidem din nou pe calea buna. */
+  let moving = false;
+  async function moved() {
+    if (moving || document.hidden || !CASA || !$("viewPc").querySelector("iframe")) return; moving = true;
+    try { const r = await real(CASA + "/api/state?" + new URLSearchParams({ k: homeKey() }), { cache: "no-store", signal: AbortSignal.timeout(6000) }); if (!r.ok) throw 0; }
+    catch { $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(); pc(); } finally { moving = false; }
+  }
+  addEventListener("online", () => setTimeout(moved, 1500)); document.addEventListener("visibilitychange", moved); setInterval(moved, 20000);
   addEventListener("message", e => { if (CASA && e.origin === CASA && e.data === "velvet-pc") pcSaid = true; });
   function pcNote(hint, ...buttons) {
     $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(make("h2", { textContent: "PC" }), make("p", { className: "hint", textContent: hint }), ...(buttons.length ? [make("div", { className: "actions" }, ...buttons)] : []));
@@ -1070,10 +1107,11 @@ const away = (() => {
     clearTimeout(pcLeft); const box = $("viewPc"); if (box.hidden || box.querySelector("iframe")) return; const turn = ++pcTry;
     const again = () => make("button", { className: "main", textContent: "Încearcă din nou", onclick: pc });
     if (!CASA || !homeKey()) { pcNote("De aici îți controlezi PC-ul, dacă are programul Velvet instalat și pornit. Stai pe același Wi-Fi, apasă „Conectează PC-ul” și scanează codul QR din Velvet. Muzica din site merge și fără PC.", make("button", { className: "main", textContent: "Conectează PC-ul", onclick: scan }), make("button", { textContent: "Nu am Velvet", onclick: () => { location.href = "pc.html"; } })); return; }
-    pcNote("Caut PC-ul…"); try { await real(CASA + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(6000) }); }
-    catch { if (turn === pcTry && !box.hidden) pcNote("Nu găsesc PC-ul. Merge doar pe internetul de acasă, cu PC-ul pornit.", again()); return; }
+    pcNote("Caut PC-ul…"); const way = await reach(() => { if (turn === pcTry && !box.hidden) pcNote("Nu ești acasă. Caut PC-ul prin internet…"); });
     if (turn !== pcTry || box.hidden) return;
-    pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" });
+    if (way === "neaprobat") { pcNote("PC-ul e pornit, dar telefonul acesta nu are încă voie din oraș. Când ești acasă, deschide PC de aici, pe Wi-Fi, și apasă „Da” pe calculator.", again()); return; }
+    if (way === "nu") { pcNote("Nu găsesc PC-ul. Verifică să fie pornit, cu Velvet deschis. Ca să meargă și din oraș, deschide-l întâi o dată pe Wi-Fi-ul de acasă.", again()); return; }
+    pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
     box.classList.add("framed"); box.replaceChildren(frame);
     setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; pcNote("PC-ul nu a deschis pagina. Încearcă din nou sau conectează-l iar.", again(), make("button", { textContent: "Conectează PC-ul", onclick: scan })); }, 9000);
   }
@@ -1112,7 +1150,7 @@ const away = (() => {
   /** Dupa o reincarcare ramane alegerea dinainte; altfel piesa ar porni in telefon peste cea de pe PC. */
   async function stillPc() {
     if (!sessionStorage.getItem(ONPC) || !CASA || !homeKey()) return; silence(); via = true; document.body.classList.add("file"); showListen(label()); place();
-    try { if (!(await real(pcUrl("/api/state"), { signal: AbortSignal.timeout(7000) })).ok) throw 0; }
+    try { if (!["acasa", "oras"].includes(await reach())) throw 0; if (!(await real(pcUrl("/api/state"), { signal: AbortSignal.timeout(7000) })).ok) throw 0; }
     catch { if (!via) return; via = false; sessionStorage.removeItem(ONPC); document.body.classList.toggle("file", isFile()); showListen(label()); place(); toast("PC-ul nu răspunde. Muzica se aude din site.", 5000); }
     setTimeout(refresh, 0);
   }
