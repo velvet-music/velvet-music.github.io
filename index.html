@@ -900,7 +900,7 @@ const away = (() => {
   const cloudPass = () => { try { const p = JSON.parse(sessionStorage.getItem(CLOUDPASS)); return p && p.until > Date.now() ? p.token : ""; } catch { return ""; } };
   function cloudSignIn() {
     const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); sessionStorage.setItem("cont", state); sessionStorage.setItem("cont-fel", "nor");
-    location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: CLIENT, redirect_uri: here(), response_type: "token", scope: DRIVE, state, ...(!read(CLOUD, {}).on && { prompt: "select_account" }) });
+    location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: CLIENT, redirect_uri: here(), response_type: "token", scope: DRIVE, state, ...(read(CLOUD, {}).ask ? { prompt: "consent" } : !read(CLOUD, {}).at && { prompt: "select_account" }) });
   }
   /** Fara chei, conturi sau legatura cu PC-ul; ca la copia in fisier. Playlisturile din YouTube vin din contul lor. */
   const cloudKeys = () => [...COPIED, SAVER, "versuri"];
@@ -920,7 +920,15 @@ const away = (() => {
   }
   async function drive(path, more = {}) {
     const r = await real("https://www.googleapis.com/" + path, { ...more, cache: "no-store", headers: { ...more.headers, Authorization: "Bearer " + cloudPass() }, signal: AbortSignal.timeout(30000) });
-    if (r.status === 401) sessionStorage.removeItem(CLOUDPASS); if (!r.ok) throw new Error(r.status === 403 ? "oprit" : String(r.status)); return r;
+    if (r.status === 401) sessionStorage.removeItem(CLOUDPASS); if (r.ok) return r;
+    let why = ""; try { const e = (await r.json()).error; why = e.errors?.[0]?.reason || e.details?.find(d => d.reason)?.reason || e.status || ""; } catch { /* fara explicatie */ }
+    throw new Error("google:" + (String(why).replace(/\W/g, "").slice(0, 40) || r.status));
+  }
+  /** De ce a refuzat Google si ce e de facut; codul ramane vizibil, ca sa se poata repara. */
+  function cloudWhy(e) {
+    if (e.message === "stricat") return "Copia din cont nu se poate citi. Nu am schimbat nimic."; const code = e.message.match(/^google:(\w+)$/)?.[1]; if (!code) return "Nu am putut salva setările. Verifică internetul și încearcă din nou.";
+    const said = /quota/i.test(code) && /storage/i.test(code) ? "Google Drive-ul tău e plin. Eliberează puțin loc și încearcă din nou" : /domainPolicy/i.test(code) ? "Contul e de la școală sau firmă și nu dă voie. Încearcă un cont personal" : /insufficient|SCOPE/i.test(code) ? "Lipsește voia pentru Drive. Atinge din nou și lasă căsuța bifată" : /accessNotConfigured|SERVICE_DISABLED/i.test(code) ? "Salvarea nu e pornită la Google. Spune-i autorului" : /rateLimit/i.test(code) ? "Prea multe cereri. Încearcă peste un minut" : code === "401" || /authError|UNAUTHENTICATED/i.test(code) ? "Conectarea a expirat. Atinge din nou" : "Google a refuzat salvarea";
+    return said + " (cod: " + code + ").";
   }
   async function cloudPut(id, data) {
     const rev = crypto.randomUUID(), body = JSON.stringify({ velvet: 1, rev, at: new Date().toISOString(), data });
@@ -946,7 +954,10 @@ const away = (() => {
         for (const [k, was] of old) { let v = next[k]; if (v === undefined) { if (base.rev && !dirty && was !== null && !(k === LINKED && account.length)) localStorage.removeItem(k); continue; } if (k === MINE) v = JSON.stringify({ ...JSON.parse(v), session }); if (k === LINKED) v = JSON.stringify([...account, ...JSON.parse(v)]); localStorage.setItem(k, v); }
       } catch { for (const [k, v] of old) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); toast("Telefonul nu are loc pentru setările din cont. Nu am schimbat nimic."); return; }
       done(rev, nextSig); frozen = true; sessionStorage.setItem("adus", "Setările tale sunt aici."); sessionStorage.setItem("unde", JSON.stringify([view, Math.round(scrollY), 0])); location.reload();
-    } catch (e) { if (loud) toast(e.message === "oprit" ? "Google nu a primit setările acum. Încearcă mai târziu." : e.message === "stricat" ? "Copia din cont nu se poate citi. Nu am schimbat nimic." : "Nu am putut salva setările. Verifică internetul și încearcă din nou.", 5000); }
+    } catch (e) {
+      const code = e.message.match(/^google:(\w+)$/)?.[1]; if (code && /insufficient|SCOPE/i.test(code)) sessionStorage.removeItem(CLOUDPASS);
+      if (code) { keep(CLOUD, { ...read(CLOUD, {}), bad: cloudWhy(e), ask: /insufficient|SCOPE/i.test(code) }); if (loud) tellError("Salvarea in Google, cod " + code); } if (loud) { toast(cloudWhy(e), 9000); loadLists(); }
+    }
     finally { cloudBusy = false; }
   }
   function cloudOff() {
@@ -954,11 +965,11 @@ const away = (() => {
   }
   function cloudRow() {
     const c = read(CLOUD, {}), when = c.at ? new Date(c.at).toLocaleString("ro", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-    return row("", c.on ? "Setările tale, în Google" : "Salvează setările cu Google", !c.on ? "Le ai și pe alt telefon, sau dacă se șterg de aici" : cloudPass() ? "Se salvează singure" + (when && " · " + when) : (when ? "Salvate " + when + ". " : "") + "Atinge ca să le salvezi iar", () => cloudPass() ? cloudSync(true) : cloudSignIn(), c.on ? [{ icon: MINUS, label: "Oprește salvarea în Google", run: cloudOff }] : []);
+    return row("", c.on ? "Setările tale, în Google" : "Salvează setările cu Google", c.bad ? c.bad : !c.on ? "Le ai și pe alt telefon, sau dacă se șterg de aici" : cloudPass() ? "Se salvează singure" + (when && " · " + when) : (when ? "Salvate " + when + ". " : "") + "Atinge ca să le salvezi iar", () => cloudPass() ? cloudSync(true) : cloudSignIn(), c.on ? [{ icon: MINUS, label: "Oprește salvarea în Google", run: cloudOff }] : []);
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798552311"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798553182"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
