@@ -969,7 +969,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798648686"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798649596"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1142,6 +1142,10 @@ const away = (() => {
   const TELKEY = "velvet-telefon"; let outside = boxId(read(HOMEHOST, "")); const pcPaired = () => goodHome(read(HOMEHOST, "")) && !!plainKey();
   /** Adresa PC-ului din Wi-Fi, luata din cod. O pagina https nu poate citi de acolo, dar o poate deschide. */
   const HOMELAN = "velvet-wifi", goodLan = h => /^(10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})$/.test(h);
+  /** Pe unde a trecut ultima cautare, in cuvinte scurte: fara asta nu se poate afla de la distanta ce nu merge. Nu contine adrese sau chei. */
+  let trail = [], noHome = 0; const IOSAPP = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(navigator.userAgent);
+  const trailText = () => (IOSAPP ? " Pe iPhone, browserul acesta are nevoie de voie: Setări, aplicația browserului, pornește „Rețea locală”. Sau folosește Safari." : "") + (trail.length ? " (Detaliu: " + trail.join(", ") + ")" : "");
+  const direct = () => CASA ? [make("button", { textContent: "Deschide direct", onclick: () => { location.href = CASA + "/?k=" + encodeURIComponent(homeKey()); } })] : [];
   const viaWifi = () => { const lan = read(HOMELAN, ""); return goodLan(lan) && plainKey() ? [make("button", { textContent: "Deschide prin Wi-Fi", onclick: () => { location.href = "http://" + lan + ":8765/?k=" + encodeURIComponent(plainKey()); } })] : []; };
   const wifiHint = () => goodLan(read(HOMELAN, "")) ? " Ești pe același Wi-Fi cu PC-ul? Apasă „Deschide prin Wi-Fi” și intri imediat." : " Ești pe același Wi-Fi cu PC-ul? Pe PC: clic dreapta pe iconița Velvet, „Conectează telefonul”, apoi scanează codul de acolo cu camera telefonului.";
   const setHome = (key, host, lan = "") => { keep(HOMELAN, goodLan(lan) ? lan : ""); keep(HOMEKEY, key); keep(HOMEHOST, host); keep(LASTLINK, ""); CASA = homeUrl(host); outside = boxId(host); };
@@ -1184,15 +1188,15 @@ const away = (() => {
   }
   /** Gaseste PC-ul: "acasa", "oras", "neaprobat" sau "nu". Dupa ea, CASA si homeKey() sunt cele bune. */
   async function reach(say) {
-    const home = goodHost(read(HOMEHOST, "")) ? "https://" + read(HOMEHOST, "") + ":8767" : ""; if (!pcPaired()) return "nu";
-    if (home) try { await real(home + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(4000) }); CASA = home; outside = false; return "acasa"; } catch { /* nu suntem acasa */ }
+    const home = goodHost(read(HOMEHOST, "")) ? "https://" + read(HOMEHOST, "") + ":8767" : ""; if (!pcPaired()) return "nu"; trail = [];
+    if (home && Date.now() < noHome) trail.push("acasă sărit"); else if (home) try { await real(home + "/icon.png", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(4000) }); CASA = home; outside = false; trail.push("acasă da"); return "acasa"; } catch { trail.push("acasă nu"); }
     const known = boxId(read(HOMEHOST, "")) ? read(LASTLINK, "") : "";
     if (goodLink(known)) try { const r = await real(known + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(5000) }); if (r.status === 403) return "neaprobat"; if (r.ok) { CASA = known; outside = true; return "oras"; } } catch { /* PC-ul are alta adresa acum */ }
-    if (home) say?.(); const link = await awayAddress(); if (!link) return home ? "nu" : "porneste"; if (!home) keep(LASTLINK, link);
+    if (home) say?.(); const link = await awayAddress(); trail.push(link ? "adresă da" : "adresă nu"); if (!link) return home ? "nu" : "porneste"; if (!home) keep(LASTLINK, link);
     try {
-      const r = await real(link + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      const r = await real(link + "/api/state?" + new URLSearchParams({ k: plainKey() + "." + phoneId() }), { cache: "no-store", signal: AbortSignal.timeout(12000) }); trail.push("internet " + r.status);
       if (r.status === 403) return "neaprobat"; if (!r.ok) return "nu"; CASA = link; outside = true; return "oras";
-    } catch { return "porneste"; }
+    } catch { trail.push("internet nu"); return "porneste"; }
   }
   /** Ai plecat de acasa (sau ai ajuns) cu pagina PC deschisa: o deschidem din nou pe calea buna. */
   let moving = false, pcLostAt = 0, pcAsks = false;
@@ -1220,11 +1224,11 @@ const away = (() => {
     if (turn !== pcTry || box.hidden) return;
     if (way === "neaprobat") { pcAsks = true; pcNote(`PC-ul e pornit și întreabă dacă telefonul acesta are voie. Pe ecranul PC-ului apasă „DA, îi dau voie”, dacă arată codul ${await phoneCode()}. Pagina intră apoi singură.`, again()); pcLeft = setTimeout(pc, 4000); return; }
     if ((way === "nu" || way === "porneste") && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
-    if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Dacă abia a pornit, legătura din oraș e gata de obicei într-un minut, dar uneori durează și 20. Încerc singur în continuare." + wifiHint() : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis." + wifiHint(), ...viaWifi(), again(), code()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
+    if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Dacă abia a pornit, legătura din oraș e gata de obicei într-un minut, dar uneori durează și 20. Încerc singur în continuare." + wifiHint() + trailText() : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis." + wifiHint() + trailText(), ...viaWifi(), again(), code()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
     pcAsks = false; pcMiss = 0;
     pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "screen-wake-lock; clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
     document.body.classList.remove("pcfull"); box.classList.add("framed"); box.replaceChildren(frame);
-    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; clearTimeout(pcLeft); pcLeft = setTimeout(pcSoon, 8000); pcNote("PC-ul nu a deschis pagina. Mai încerc singur. Dacă ține mult, conectează-l iar.", again(), code()); }, 9000);
+    setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; clearTimeout(pcLeft); pcLeft = setTimeout(pcSoon, 8000); if (!outside) noHome = Date.now() + 120000; trail.push("pagina nu"); pcNote("Am găsit PC-ul, dar pagina lui nu s-a deschis aici. " + (outside ? "Mai încerc singur." : "Încerc acum prin internet.") + " Poți apăsa și „Deschide direct”." + trailText(), ...direct(), again(), code()); }, 9000);
   }
   // --- Muzica prin PC: o canta Velvet de acasa, iar sunetul vine aici ca flux. Cautarea si listele raman ale site-ului. ---
   const pcUrl = (path, extra = {}) => CASA + path + "?" + new URLSearchParams({ ...extra, k: homeKey() });
