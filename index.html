@@ -969,7 +969,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798647780"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798648134"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -3913,6 +3913,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-30", "Velvet 13: zoom pe tot ecranul, pe iPhone", "Mărești ecranul PC-ului cu două degete. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
   ["2026-12-30", "Velvet 12: al doilea monitor, la 120 FPS", "Telefonul rămâne aprins cât îl folosești, iar zoomul se face cu două degete. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
   ["2026-12-30", "Velvet 11: telefonul ca al doilea monitor", "Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”. Apoi aici: PC, „Ecran și fișiere”. Tragi ferestre de pe PC pe telefon.", "site"],
   ["2026-12-29", "Scanează codul direct din site", "Pe PC: Velvet 10, clic dreapta pe iconiță, „Acces din oraș…”. Aici: PC, „Scanează codul”. Merge și pe date mobile.", "site"],
