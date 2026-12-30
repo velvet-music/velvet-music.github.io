@@ -969,7 +969,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798646375"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798647780"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1199,7 +1199,7 @@ const away = (() => {
     catch { $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(); pcLostAt = Date.now(); pc(); } finally { moving = false; }
   }
   addEventListener("online", () => setTimeout(moved, 1500)); document.addEventListener("visibilitychange", moved); setInterval(moved, 20000);
-  addEventListener("message", e => { if (CASA && e.origin === CASA && e.data === "velvet-pc") pcSaid = true; if (CASA && e.origin === CASA && e.data === "velvet-pierdut") moved(); if (CASA && e.origin === CASA && (e.data === "velvet-plin" || e.data === "velvet-gata")) document.body.classList.toggle("pcfull", e.data === "velvet-plin"); });
+  addEventListener("message", e => { if (CASA && e.origin === CASA && (e.data === "velvet-treaz" || e.data === "velvet-doarme")) { litUntil = e.data === "velvet-treaz" ? Date.now() + 25000 : 0; if (litUntil) wake(); } if (CASA && e.origin === CASA && e.data === "velvet-pc") pcSaid = true; if (CASA && e.origin === CASA && e.data === "velvet-pierdut") moved(); if (CASA && e.origin === CASA && (e.data === "velvet-plin" || e.data === "velvet-gata")) document.body.classList.toggle("pcfull", e.data === "velvet-plin"); });
   function pcNote(hint, ...buttons) {
     $("viewPc").classList.remove("framed"); $("viewPc").replaceChildren(make("h2", { textContent: "PC" }), make("p", { className: "hint", textContent: hint }), ...(buttons.length ? [make("div", { className: "actions" }, ...buttons)] : []));
   }
@@ -1218,7 +1218,7 @@ const away = (() => {
     if ((way === "nu" || way === "porneste") && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
     if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Dacă abia a pornit, legătura din oraș e gata de obicei într-un minut, dar uneori durează și 20. Încerc singur în continuare." : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis.", again(), code()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
     pcAsks = false; pcMiss = 0;
-    pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
+    pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "screen-wake-lock; clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
     document.body.classList.remove("pcfull"); box.classList.add("framed"); box.replaceChildren(frame);
     setTimeout(() => { if (pcSaid || !frame.isConnected || box.hidden) return; clearTimeout(pcLeft); pcLeft = setTimeout(pcSoon, 8000); pcNote("PC-ul nu a deschis pagina. Mai încerc singur. Dacă ține mult, conectează-l iar.", again(), code()); }, 9000);
   }
@@ -1448,15 +1448,18 @@ const away = (() => {
   const SAVER = "velvet-economie"; let saver = read(SAVER, false) === true, touched = Date.now();
   for (const e of ["pointerdown", "keydown", "scroll"]) addEventListener(e, () => { touched = Date.now(); }, { capture: true, passive: true });
   function save4() {
+    if (Date.now() < litUntil) return;
     if (!saver || document.hidden || Date.now() - touched < 60000) return; const plays = via || state === 1 || state === 3 || isFile() && want;
     if (plays) { if (!night.open && $("viewPc").hidden && !document.querySelector("dialog[open]")) nightOn(); } else if (Date.now() - touched > 120000 && lamp && !lamp.released) lamp.release().catch(() => { });
   }
+  var litUntil = 0;
   const saverGroup = () => { const set = on => { saver = on; keep(SAVER, on); wake(); showLook(); toast(on ? "Economie de baterie pornită" : "Economie de baterie oprită"); };
     return make("div", { className: "group" }, make("h3", { textContent: "Economie de baterie" }), make("div", { className: "tags" }, ...[[true, "Pornită"], [false, "Oprită"]].map(([v, text]) => make("button", { textContent: text, className: saver === v ? "on" : "", onclick: () => set(v) }))),
       make("p", { className: "sync", textContent: "După un minut fără atingeri, ecranul devine negru cât cântă muzica. Dacă nu cântă nimic, telefonul se poate stinge." })); };
   async function wake() {
-    if (resting) return;
-    if (saver && Date.now() - touched > 120000 && !via && !want) return;
+    const lit = Date.now() < litUntil;   // telefonul e al doilea monitor: ramane aprins orice ar fi
+    if (resting && !lit) return;
+    if (!lit && saver && Date.now() - touched > 120000 && !via && !want) return;
     if (document.hidden || lampAsk || lamp && !lamp.released) return; lampAsk = true;
     try { lamp = await navigator.wakeLock?.request("screen"); } catch { /* mai incearca la urmatoarea atingere */ } lampAsk = false;
   }
@@ -3910,6 +3913,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-30", "Velvet 12: al doilea monitor, la 120 FPS", "Telefonul rămâne aprins cât îl folosești, iar zoomul se face cu două degete. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
   ["2026-12-30", "Velvet 11: telefonul ca al doilea monitor", "Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”. Apoi aici: PC, „Ecran și fișiere”. Tragi ferestre de pe PC pe telefon.", "site"],
   ["2026-12-29", "Scanează codul direct din site", "Pe PC: Velvet 10, clic dreapta pe iconiță, „Acces din oraș…”. Aici: PC, „Scanează codul”. Merge și pe date mobile.", "site"],
   ["2026-12-29", "Velvet 9: versiunile noi apar repede", "Ca să-l iei: pe PC, închide Velvet din iconiță, pornește-l din nou, așteaptă un minut, apoi clic dreapta, „Instalează versiunea nouă”.", "site"],
