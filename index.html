@@ -969,7 +969,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798649596"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798677068"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1224,7 +1224,7 @@ const away = (() => {
     if (turn !== pcTry || box.hidden) return;
     if (way === "neaprobat") { pcAsks = true; pcNote(`PC-ul e pornit și întreabă dacă telefonul acesta are voie. Pe ecranul PC-ului apasă „DA, îi dau voie”, dacă arată codul ${await phoneCode()}. Pagina intră apoi singură.`, again()); pcLeft = setTimeout(pc, 4000); return; }
     if ((way === "nu" || way === "porneste") && plainKey() && Date.now() - pcLostAt < 90000) { pcNote("Refac legătura cu PC-ul…", again()); pcLeft = setTimeout(pc, 4000); return; }
-    if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Dacă abia a pornit, legătura din oraș e gata de obicei într-un minut, dar uneori durează și 20. Încerc singur în continuare." + wifiHint() + trailText() : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis." + wifiHint() + trailText(), ...viaWifi(), again(), code()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
+    if (way === "nu" || way === "porneste") { pcAsks = true; pcNote(way === "porneste" ? "PC-ul nu răspunde încă. Verifică să fie pornit. Prima dată, legătura din oraș poate dura până la 30 de minute: lasă PC-ul pornit. Încerc singur în continuare." + wifiHint() + trailText() : "Nu găsesc PC-ul. Îl caut în continuare și mă conectez singur când pornește. Verifică să fie pornit, cu Velvet deschis." + wifiHint() + trailText(), ...viaWifi(), again(), code()); pcLeft = setTimeout(pcSoon, Math.min(20000, 5000 + 1500 * pcMiss++)); return; }
     pcAsks = false; pcMiss = 0;
     pcSaid = false; const frame = make("iframe", { title: "Controlul PC-ului", allow: "screen-wake-lock; clipboard-read; clipboard-write; microphone; fullscreen", src: CASA + "/?k=" + encodeURIComponent(homeKey()) + "&in=site" + (outside ? "" : "&tel=" + phoneId()) });
     document.body.classList.remove("pcfull"); box.classList.add("framed"); box.replaceChildren(frame);
@@ -3921,6 +3921,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-31", "Velvet 15: PC-ul de la distanță, fără așteptare la fiecare pornire", "PC-ul își păstrează adresa după repornire. Doar prima legătură poate dura până la 30 de minute. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
   ["2026-12-30", "Velvet 14: conectare imediată pe Wi-Fi", "Dacă PC-ul nu e găsit după scanare, apasă „Deschide prin Wi-Fi”. Telefonul și PC-ul trebuie să fie pe același router.", "site"],
   ["2026-12-30", "Velvet 13: zoom pe tot ecranul, pe iPhone", "Mărești ecranul PC-ului cu două degete. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
   ["2026-12-30", "Velvet 12: al doilea monitor, la 120 FPS", "Telefonul rămâne aprins cât îl folosești, iar zoomul se face cu două degete. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
