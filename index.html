@@ -969,7 +969,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798677068"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798679511"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -3921,6 +3921,7 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-31", "Velvet 16: se actualizează singur", "Instalează-l o dată din iconița Velvet, „Caută versiune nouă”. Următoarele versiuni vin singure, când nu ești în joc.", "site"],
   ["2026-12-31", "Velvet 15: PC-ul de la distanță, fără așteptare la fiecare pornire", "PC-ul își păstrează adresa după repornire. Doar prima legătură poate dura până la 30 de minute. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
   ["2026-12-30", "Velvet 14: conectare imediată pe Wi-Fi", "Dacă PC-ul nu e găsit după scanare, apasă „Deschide prin Wi-Fi”. Telefonul și PC-ul trebuie să fie pe același router.", "site"],
   ["2026-12-30", "Velvet 13: zoom pe tot ecranul, pe iPhone", "Mărești ecranul PC-ului cu două degete. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
