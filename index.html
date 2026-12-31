@@ -13,6 +13,41 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
+<script>
+// Browsere mai vechi (iPhone cu iOS 14-15, Android si PC neactualizate): completam ce le lipseste, inainte de orice alt program.
+(function () {
+  function add(where, name, value) { if (where && !where[name]) Object.defineProperty(where, name, { value: value, configurable: true, writable: true }); }
+  if (window.AbortSignal && window.AbortController) add(AbortSignal, "timeout", function (ms) {
+    var c = new AbortController(); setTimeout(function () { var e; try { e = new DOMException("Timpul a trecut", "TimeoutError"); } catch (x) { } c.abort(e); }, ms); return c.signal;
+  });
+  function at(i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; }
+  add(Array.prototype, "at", at); add(String.prototype, "at", at);
+  function lastIndex(test, self) { for (var i = this.length - 1; i >= 0; i--) if (test.call(self, this[i], i, this)) return i; return -1; }
+  add(Array.prototype, "findLastIndex", lastIndex); add(Array.prototype, "findLast", function (test, self) { return this[lastIndex.call(this, test, self)]; });
+  if (window.crypto) add(crypto, "randomUUID", function () { var h = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (x, i) { return ((i === 6 ? x & 15 | 64 : i === 8 ? x & 63 | 128 : x) + 256).toString(16).slice(1); }).join(""); return h.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-"); });
+  add(Element.prototype, "replaceChildren", function () { while (this.firstChild) this.removeChild(this.firstChild); this.append.apply(this, arguments); });
+  if (window.CanvasRenderingContext2D) add(CanvasRenderingContext2D.prototype, "roundRect", function (x, y, w, h, r) {
+    r = Math.min(Number(Array.isArray(r) ? r[0] : r) || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  });
+  // Ferestrele (dialog) nu exista inainte de iOS 15.4: le aratam noi peste pagina, cu fundal intunecat in spate.
+  if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) {
+    var proto = (window.HTMLDialogElement || HTMLUnknownElement).prototype, open = []; document.documentElement.classList.add("faradialog");
+    if (!("open" in proto)) Object.defineProperty(proto, "open", { configurable: true, get: function () { return this.hasAttribute("open"); }, set: function (on) { if (on) this.setAttribute("open", ""); else this.removeAttribute("open"); } });
+    var tell = function (el, name) { var e = new Event(name, { cancelable: name === "cancel" }), run = el["on" + name], native = "on" + name in HTMLElement.prototype; el.dispatchEvent(e); if (!native && typeof run === "function") run.call(el, e); return !e.defaultPrevented; };
+    var show = function (modal) { if (this.open) return; var el = this; el.open = true; el.style.zIndex = 1001 + open.length * 2; var back = null;
+      if (modal && el.id !== "lyricsSheet") { back = document.createElement("div"); back.className = "spate"; back.style.zIndex = 1000 + open.length * 2; back.onclick = function () { el.dispatchEvent(new MouseEvent("click")); }; el.parentNode.insertBefore(back, el); }
+      open.push([el, back]); };
+    proto.showModal = function () { show.call(this, true); }; proto.show = function () { show.call(this, false); };
+    proto.close = function () { if (!this.open) return; var el = this; el.open = false; open = open.filter(function (o) { if (o[0] !== el) return true; if (o[1]) o[1].remove(); return false; }); setTimeout(function () { tell(el, "close"); }, 0); };
+    addEventListener("keydown", function (e) { var top = open[open.length - 1]; if (e.key === "Escape" && top && tell(top[0], "cancel")) top[0].close(); });
+  }
+  // Prea vechi pentru program: spunem asta, in loc de o pagina care nu raspunde.
+  addEventListener("load", function () { setTimeout(function () {
+    if (window.velvetGata) return; var p = document.createElement("p"); p.style.cssText = "position:fixed;left:16px;right:16px;top:30%;z-index:9999;padding:20px;border-radius:16px;background:#0e2a1b;color:#fff;font:17px/1.4 sans-serif;text-align:center";
+    p.textContent = "Browserul acesta e prea vechi pentru Velvet. Actualizează telefonul sau browserul (iPhone: iOS 14.5 sau mai nou; Chrome 87 sau mai nou), apoi deschide din nou pagina."; document.body.appendChild(p);
+  }, 1500); });
+})();
+</script>
 <title>Velvet</title>
 <style>
   :root { --bg:#050d08; --top:#0d5230; --fg:#f2fff7; --dim:#b4d3c1; --soft:rgb(var(--tint) / .13); --green:#2fe57f; --ink:#04150b; --tint:125 255 181; --mini:#12402a; --sheet:#0e2a1b; --field:#1d4430; --glow:47 229 127; }
@@ -23,7 +58,7 @@
   body { background:linear-gradient(to bottom,var(--top),var(--bg) 78%); color:var(--fg);
          font:16px/1.35 Roboto,system-ui,sans-serif; overflow:hidden;
          user-select:none; -webkit-user-select:none; touch-action:manipulation; }
-  body { height:100dvh; display:flex; flex-direction:column; padding-top:calc(10px + env(safe-area-inset-top)); }
+  body { height:100vh; height:100dvh; display:flex; flex-direction:column; padding-top:calc(10px + env(safe-area-inset-top)); }
   main { flex:1; min-height:0; width:100%; max-width:480px; margin:0 auto; display:flex; flex-direction:column; gap:10px; padding:4px 24px 8px; }
   button { background:none; border:0; padding:0; color:inherit; font:inherit; display:grid; place-items:center; cursor:pointer; transition:transform .12s,opacity .2s; }
   button:active { transform:scale(.92); }
@@ -128,9 +163,9 @@
   nav svg { width:24px; height:24px; }
   nav button.on { color:var(--green); }
 
-  dialog { width:100%; max-width:600px; max-height:75dvh; margin:auto auto 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); border:0; border-radius:18px 18px 0 0; background:var(--sheet); color:var(--fg); overflow-y:auto; }
+  dialog { width:100%; max-width:600px; max-height:75vh; max-height:75dvh; margin:auto auto 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); border:0; border-radius:18px 18px 0 0; background:var(--sheet); color:var(--fg); overflow-y:auto; }
   dialog::backdrop { background:#000a; }
-  #lyricsSheet { position:fixed; max-height:46dvh; height:46dvh; } #lyricsSheet::backdrop { background:none; } /* videoclipul ramane la vedere */
+  #lyricsSheet { position:fixed; max-height:46vh; max-height:46dvh; height:46vh; height:46dvh; } #lyricsSheet::backdrop { background:none; } /* videoclipul ramane la vedere */
   #lyricsSheet .find { display:inline-flex; align-items:center; height:44px; padding:0 18px; margin-bottom:12px; border-radius:22px; background:var(--soft); color:inherit; text-decoration:none; font-weight:600; }
   .line { display:block; width:100%; padding:9px 0; border:0; background:none; color:inherit; font:inherit; font-size:20px; font-weight:700; line-height:1.3; text-align:left; opacity:.45; cursor:pointer; } .line.on { opacity:1; color:var(--green); } .words { white-space:pre-line; font-size:17px; line-height:1.6; }
   dialog p, dialog li { margin-bottom:10px; } dialog ol { padding-left:22px; margin-bottom:8px; } dialog h3 { font-size:16px; margin:14px 0 8px; }
@@ -147,7 +182,7 @@
   @media (orientation:landscape) and (max-height:520px) {
     body { padding-top:2px; } .brand { font-size:18px; } .brand img { width:28px; height:28px; margin:-3px 0; } nav button { height:44px; } .chipbar { display:none; } .art { margin:0; }
     main { padding-top:0; padding-bottom:0; max-width:920px; display:grid; grid-template-columns:42% 1fr; grid-template-rows:repeat(5,auto); gap:2px 32px; align-content:center; }
-    .art { grid-column:1; grid-row:1/6; height:calc(100dvh - 92px); } main > :not(.art) { grid-column:2; min-width:0; }
+    .art { grid-column:1; grid-row:1/6; height:calc(100vh - 92px); height:calc(100dvh - 92px); } main > :not(.art) { grid-column:2; min-width:0; }
     .keys { justify-content:space-evenly; } .keys #toggle { height:60px; width:60px; } .vol .step { width:44px; height:44px; }
   }
   .brand { position:relative; width:100%; }
@@ -183,7 +218,7 @@
   .swatches { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin:6px 0 14px; }
   .swatches button, .swatches label { position:relative; height:48px; border-radius:14px; background:var(--c); display:grid; place-items:center; color:#04150b; }
   .swatches .on { outline:3px solid var(--fg); outline-offset:2px; }
-  .swatches input { position:absolute; inset:0; width:100%; height:100%; opacity:0; }
+  .swatches input { position:absolute; top:0; right:0; bottom:0; left:0; inset:0; width:100%; height:100%; opacity:0; }
   .order { display:flex; align-items:center; gap:4px; min-height:48px; } .order span:first-child { flex:1; min-width:0; } .order.gone span:first-child { opacity:.45; }
   .order button { flex:none; width:44px; height:44px; color:var(--dim); } .order button svg { width:24px; height:24px; }
   #viewHome > .tags + .hero { margin-top:18px; }
@@ -205,12 +240,12 @@
   #like { flex:none; width:40px; padding:0; justify-content:center; } #like.on { color:var(--green); }
   progress { -webkit-appearance:none; appearance:none; display:block; width:100%; height:6px; margin:12px 0; border:0; border-radius:3px; overflow:hidden; background:var(--soft); }
   progress::-webkit-progress-bar { background:none; } progress::-webkit-progress-value { background:var(--green); } progress::-moz-progress-bar { background:var(--green); }
-  #screenView { overflow:auto; max-height:52dvh; border-radius:10px; background:#000; margin-bottom:12px; -webkit-overflow-scrolling:touch; } #screenView img, #screenView video { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; } #screenView.big img, #screenView.big video { width:300%; max-width:none; }
-  #screenSheet.full { width:100vw; max-width:none; height:100dvh; max-height:none; padding:0; border-radius:0; background:#000; overflow:hidden; zoom:1; }
+  #screenView { overflow:auto; max-height:52vh; max-height:52dvh; border-radius:10px; background:#000; margin-bottom:12px; -webkit-overflow-scrolling:touch; } #screenView img, #screenView video { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; } #screenView.big img, #screenView.big video { width:300%; max-width:none; }
+  #screenSheet.full { width:100vw; max-width:none; height:100vh; height:100dvh; max-height:none; padding:0; border-radius:0; background:#000; overflow:hidden; zoom:1; }
   #screenSheet.full > h2, #screenSheet.full #screenBody > :not(#screenView) { display:none; }
-  #screenSheet.full #screenView { position:fixed; inset:0; max-height:none; margin:0; border-radius:0; overflow:hidden; display:grid; place-items:center; }
-  #screenSheet.full :is(img,video) { width:100vw; height:100dvh; aspect-ratio:auto; }
-  @media (orientation:portrait) { #screenSheet.full :is(img,video) { width:100dvh; height:100vw; max-width:none; rotate:90deg; } }
+  #screenSheet.full #screenView { position:fixed; top:0; right:0; bottom:0; left:0; inset:0; max-height:none; margin:0; border-radius:0; overflow:hidden; display:grid; place-items:center; }
+  #screenSheet.full :is(img,video) { width:100vw; height:100vh; height:100dvh; aspect-ratio:auto; }
+  @media (orientation:portrait) { #screenSheet.full :is(img,video) { width:100vh; width:100dvh; height:100vw; max-width:none; rotate:90deg; } }
   .live { flex:none; width:8px; height:8px; margin-left:auto; border-radius:50%; background:var(--green); }
   .choice span { min-width:0; overflow-wrap:anywhere; }
   .info { cursor:pointer; }
@@ -230,8 +265,8 @@
   .head h3 { margin:0; font-size:20px; min-width:0; }
   .head button { flex:none; height:36px; padding:0 14px; border-radius:18px; background:var(--soft); font-size:14px; font-weight:600; }
   .hero { position:relative; width:100%; aspect-ratio:16/9; max-height:46vh; border-radius:18px; overflow:hidden; display:block; text-align:left; background:var(--soft); }
-  .hero img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(to top,#000d,#0006 45%,#0000 75%); }
+  .hero img { position:absolute; top:0; right:0; bottom:0; left:0; inset:0; width:100%; height:100%; object-fit:cover; }
+  .hero::after { content:""; position:absolute; top:0; right:0; bottom:0; left:0; inset:0; background:linear-gradient(to top,#000d,#0006 45%,#0000 75%); }
   .hero .text { position:absolute; z-index:1; left:16px; right:84px; bottom:14px; }
   .hero small { display:block; color:var(--green); font-size:13px; font-weight:700; }
   .hero .text b { font-size:22px; line-height:1.25; }
@@ -250,13 +285,13 @@
   .card b { font-weight:600; } .card span { color:var(--dim); font-size:13px; -webkit-line-clamp:1; }
 
   /* --- Mod birou --- */
-  #desk { position:fixed; inset:0; z-index:1; background:#000; display:grid; gap:14px 28px; justify-items:center; align-items:center;
+  #desk { position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:1; background:#000; display:grid; gap:14px 28px; justify-items:center; align-items:center;
           grid-template:auto auto minmax(0,1fr) auto auto / minmax(0,1fr); padding:calc(44px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); }
   #deskTime { text-align:center; transition:transform 3s; }
   #clock { font-size:min(27vw,17vh,190px); line-height:1; font-weight:800; letter-spacing:-.04em; color:var(--green); font-variant-numeric:tabular-nums; }
   #date { color:var(--dim); font-size:18px; margin-top:4px; }
-  #deskSky { color:var(--dim); font-size:16px; min-height:1.3em; } #night { z-index:55; border-radius:0 !important; animation:none !important; transform:none !important; translate:none; display:none; position:fixed; inset:0; width:100vw; height:100vh; height:100lvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#000; color:#777; touch-action:manipulation; user-select:none; -webkit-user-select:none; } #night[open] { display:block; } #night::backdrop { background:#000; animation:none !important; opacity:1; }
-  #night div { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; opacity:0; transition:opacity .6s; } #night.lit div { opacity:1; } #night b { font-size:56px; } #night small { font-size:14px; }
+  #deskSky { color:var(--dim); font-size:16px; min-height:1.3em; } #night { z-index:55; border-radius:0 !important; animation:none !important; transform:none !important; translate:none; display:none; position:fixed; top:0; right:0; bottom:0; left:0; inset:0; width:100vw; height:100vh; height:100lvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#000; color:#777; touch-action:manipulation; user-select:none; -webkit-user-select:none; } #night[open] { display:block; } #night::backdrop { background:#000; animation:none !important; opacity:1; }
+  #night div { position:absolute; top:0; right:0; bottom:0; left:0; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; opacity:0; transition:opacity .6s; } #night.lit div { opacity:1; } #night b { font-size:56px; } #night small { font-size:14px; }
   body.night canvas { display:none; } body.night :not(#night *) { animation-play-state:paused; } #date::first-letter { text-transform:uppercase; }
   #deskNext { color:var(--dim); font-size:15px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:1.35em; }
   #deskNext.say { color:var(--green); font-weight:600; }
@@ -285,10 +320,10 @@
   @media (orientation:landscape) and (max-height:420px) { #deskText b { font-size:20px; } #deskText > span { font-size:15px; } #deskSeek { padding:8px 0 4px; } #deskTimes { font-size:12px; } }
   /* --- Animatii: doar transform si opacity, ca sa ramana fluide pe telefon --- */
   body { isolation:isolate; }
-  html:has(.insite), body.insite { background:none; } body.insite { padding-top:0; }
+  html:has(.insite) { background:none; } body.insite { background:none; } body.insite { padding-top:0; }
   .insite > :is(svg, canvas, nav, .brand, #mini, #resume, main), .insite::before, .insite::after { display:none !important; }
   /* --- Tematici: aceeasi scena in spatele paginii, colorata diferit; --cap e zapada asezata pe butoane --- */
-  #scene { display:none; position:fixed; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; }
+  #scene { display:none; position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; }
   .themed #scene { display:block; } #scene use { opacity:.5; } .themed #aurora { display:none; }
   #scene .pumpkins { display:none; } .t-halloween #scene .pumpkins { display:block; opacity:.85; }
   .t-winter { --sky:linear-gradient(to bottom,#0a1a38,#14365f 52%,#2b5d8c 80%,#17395c); --card:#12335aeb; --chip:#1d4a78e6; --hi:#eaf7ff; --halo2:#7cc8ff; --mark:"❄\FE0E";
@@ -307,7 +342,7 @@
   .snowy { --drift:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 12'%3E%3Cpath fill='%23b9dcf5' d='M0 0h160v6c-8 0-9 5-17 5s-10-4-19-4-11 5-21 5-12-6-22-6-10 4-19 4-11-5-20-5-10 6-20 6S9 6 0 6z'/%3E%3Cpath fill='%23fff' d='M0 0h160v4c-8 0-9 5-17 5s-10-4-19-4-11 5-21 5-12-6-22-6-10 4-19 4-11-5-20-5-10 6-20 6S9 4 0 4z'/%3E%3C/svg%3E"); }
   body.snowy .choice, body.snowy .actions button, body.snowy dialog { background-image:var(--drift); background-repeat:repeat-x; background-position:0 0; background-size:160px 12px; }
   .snowy .choice { padding-top:14px; } .snowy dialog { padding-top:28px; }
-  .snowy #mini::after { content:""; position:absolute; inset:0 0 auto; height:9px; background:var(--drift) 0 0 / 120px 9px repeat-x; pointer-events:none; }
+  .snowy #mini::after { content:""; position:absolute; top:0; right:0; left:0; inset:0 0 auto; height:9px; background:var(--drift) 0 0 / 120px 9px repeat-x; pointer-events:none; }
   .themed .choice:not(.on):not(.sure):not(.off) { background-color:var(--card); box-shadow:inset 0 0 0 1px #ffffff1f; }
   .themed .chips button:not(.on), .themed .tags button:not(.on), .themed .actions button:not(.main) { background-color:var(--chip); }
   .themed #mini { box-shadow:0 0 0 1px #ffffff2e; }
@@ -339,11 +374,11 @@
   .clips { display:grid; grid-template-columns:1fr 1fr; gap:14px 10px; }
   .clips button { display:block; min-width:0; text-align:left; } .clips b, .clips span { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .clips span { color:var(--dim); font-size:12px; }
   .clips img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:10px; margin-bottom:6px; background:var(--soft); }
-  #clipVideo { display:block; width:100%; max-height:42dvh; border-radius:10px; background:#000; margin-bottom:10px; }
+  #clipVideo { display:block; width:100%; max-height:42vh; max-height:42dvh; border-radius:10px; background:#000; margin-bottom:10px; }
   .cutrow { display:flex; align-items:center; gap:10px; } .cutrow span { width:56px; white-space:nowrap; } .cutrow input { flex:1; min-width:0; } .cutrow output { width:52px; text-align:right; color:var(--dim); font-variant-numeric:tabular-nums; }
   #clipsBody a.main { display:grid; place-items:center; flex:1; height:44px; border-radius:22px; background:var(--green); color:var(--ink); font-weight:600; text-decoration:none; }
-  #snow { position:fixed; inset:0; z-index:3; width:100%; height:100%; pointer-events:none; }
-  #aurora { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; opacity:.35; transition:opacity 1.2s; }
+  #snow { position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:3; width:100%; height:100%; pointer-events:none; }
+  #aurora { position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:-1; overflow:hidden; pointer-events:none; opacity:.35; transition:opacity 1.2s; }
   #aurora i { position:absolute; width:130vmax; height:130vmax; border-radius:50%; animation:drift 19s ease-in-out infinite alternate; animation-play-state:paused; }
   #aurora i:first-child { left:-75vmax; top:-70vmax; background:radial-gradient(closest-side,rgb(var(--glow) / .21),rgb(var(--glow) / 0)); }
   #aurora i:last-child { right:-85vmax; bottom:-75vmax; background:radial-gradient(closest-side,rgb(var(--glow) / .24),rgb(var(--glow) / 0)); animation-duration:26s; animation-direction:alternate-reverse; }
@@ -373,7 +408,7 @@
   button { transition:transform .28s cubic-bezier(.3,1.9,.5,1),opacity .2s,background-color .25s,color .25s; }
   button:active { transition-duration:.08s; }
   #toggle { position:relative; }
-  #toggle::before { content:""; position:absolute; inset:0; border-radius:50%; background:var(--green); opacity:0; pointer-events:none; }
+  #toggle::before { content:""; position:absolute; top:0; right:0; bottom:0; left:0; inset:0; border-radius:50%; background:var(--green); opacity:0; pointer-events:none; }
   .playing #toggle::before { animation:ring 2.4s ease-out infinite; }
   #toggle svg { position:relative; }
   @keyframes ring { 0% { opacity:.4; transform:none; } 70%,100% { opacity:0; transform:scale(1.42); } }
@@ -407,14 +442,24 @@
 
   /* Velvet oriunde */
   #video { position:fixed; z-index:60; overflow:hidden; border-radius:16px; background:#000; box-shadow:0 0 0 2px #fff,0 10px 40px #0008; } #video iframe { display:block; width:100%; height:100%; border:0; }
-  .chipbar #phone { order:-1; } #listen { background:var(--green) !important; color:var(--ink) !important; } #viewPc.framed:not([hidden]) { padding:0; overflow:hidden; display:flex; } body.pcfull #viewPc.framed iframe { position:fixed; inset:0; z-index:2147483000; width:100vw; height:100dvh; background:#000; } #viewPc iframe { flex:1; width:100%; border:0; background:none; color-scheme:normal; } .docked .page { padding-bottom:216px; } .away:not(.file) #art { width:min(100cqw,100cqh); height:min(100cqw,100cqh); max-height:none; aspect-ratio:auto; object-fit:cover; border:0; box-shadow:none; filter:blur(26px) saturate(1.3); opacity:.75; }
-  #fun { height:92dvh; max-height:92dvh; } .funHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } #fun .funHead h2 { margin:0; } .funX { width:44px; height:44px; border-radius:22px; background:var(--soft); display:grid; place-items:center; } .funX svg { width:22px; height:22px; }
-  .funBars { display:flex; gap:4px; } .funBars i { flex:1; height:4px; border-radius:2px; background:var(--soft); } .funBars i.on { background:var(--green); } .funPage { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px 0; min-height:200px; text-align:center; } .funPage strong { font-size:38px; line-height:1.15; max-width:100%; overflow-wrap:anywhere; } .funPage small { color:var(--dim); font-size:16px; } .funPage p { margin:0; } .funArt { width:min(56vw,240px); aspect-ratio:1; object-fit:cover; border-radius:18px; } .funPoster { height:min(54dvh,520px); aspect-ratio:9/16; border-radius:14px; background:var(--soft); } .funPage .actions, .funPage .tags { width:100%; margin:0; }
+  .chipbar #phone { order:-1; } #listen { background:var(--green) !important; color:var(--ink) !important; } #viewPc.framed:not([hidden]) { padding:0; overflow:hidden; display:flex; } body.pcfull #viewPc.framed iframe { position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:2147483000; width:100vw; height:100vh; height:100dvh; background:#000; } #viewPc iframe { flex:1; width:100%; border:0; background:none; color-scheme:normal; } .docked .page { padding-bottom:216px; } .away:not(.file) #art { width:min(100cqw,100cqh); height:min(100cqw,100cqh); max-height:none; aspect-ratio:auto; object-fit:cover; border:0; box-shadow:none; filter:blur(26px) saturate(1.3); opacity:.75; }
+  #fun { height:92vh; height:92dvh; max-height:92vh; max-height:92dvh; } .funHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } #fun .funHead h2 { margin:0; } .funX { width:44px; height:44px; border-radius:22px; background:var(--soft); display:grid; place-items:center; } .funX svg { width:22px; height:22px; }
+  .funBars { display:flex; gap:4px; } .funBars i { flex:1; height:4px; border-radius:2px; background:var(--soft); } .funBars i.on { background:var(--green); } .funPage { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px 0; min-height:200px; text-align:center; } .funPage strong { font-size:38px; line-height:1.15; max-width:100%; overflow-wrap:anywhere; } .funPage small { color:var(--dim); font-size:16px; } .funPage p { margin:0; } .funArt { width:min(56vw,240px); aspect-ratio:1; object-fit:cover; border-radius:18px; } .funPoster { height:min(54vh,520px); height:min(54dvh,520px); aspect-ratio:9/16; border-radius:14px; background:var(--soft); } .funPage .actions, .funPage .tags { width:100%; margin:0; }
   #fun button:disabled { opacity:.55; } #fun .choice.on:disabled, #fun .choice.off:disabled, #fun .vote:disabled { opacity:1; } .funTop { display:flex; justify-content:space-between; font-weight:600; } .funTime { height:6px; margin:10px 0; border-radius:3px; background:var(--soft); overflow:hidden; } .funTime i { display:block; width:100%; height:100%; background:var(--green); } .funSaid { min-height:24px; text-align:center; font-weight:600; }
   .feat { display:flex; gap:14px; align-items:center; padding:12px 0; } .feat > b { width:36px; text-align:center; font-size:26px; } .feat > div { flex:1; min-width:0; } .feat span { font-weight:600; } .feat small { display:block; color:var(--dim); } .feat i, .vote i { display:block; height:4px; margin-top:6px; border-radius:2px; background:var(--green); } .faces { display:flex; gap:8px; margin:12px 0; } .faces button { flex:1; height:48px; border-radius:24px; background:var(--soft); font-size:22px; }
-  .scanView { display:block; width:100%; max-height:52dvh; aspect-ratio:1; object-fit:cover; border-radius:18px; background:#000; }
+  .scanView { display:block; width:100%; max-height:52vh; max-height:52dvh; aspect-ratio:1; object-fit:cover; border-radius:18px; background:#000; }
   #roomOpen { flex:none; height:40px; padding:0 16px; border-radius:20px; background:var(--green); color:var(--ink); font-size:14px; font-weight:600; white-space:nowrap; } #roomOpen[hidden] { display:none; } .fly { position:fixed; z-index:95; bottom:120px; font-size:44px; pointer-events:none; animation:fly 2.5s ease-out forwards; } @keyframes fly { to { transform:translateY(-55vh); opacity:0; } } @media (prefers-reduced-motion:reduce) { .fly { animation:none; } }
   #deskMic, #lock, #ytm, body:not(.speech) #mic, .ios .vol, .ios #deskQuieter, .ios #deskLouder { display:none !important; } #viewPc a.button { margin:4px 0 14px; }
+  /* --- Browsere vechi: ferestre fara <dialog>, rotire si proportii --- */
+  dialog:not([open]) { display:none; }
+  .faradialog dialog[open] { display:block; position:fixed; left:0; right:0; bottom:0; } .faradialog #screenSheet.full { top:0; }
+  .spate { position:fixed; top:0; right:0; bottom:0; left:0; background:#000a; }
+  @supports not (aspect-ratio:1) { .scanView { height:min(92vw,52vh); } #screenView img, #screenView video { height:auto; } .clips img { height:26vw; } #deskKeys button { height:min(68px,17vw); } }
+  .nopeisaj #scene { display:none; }
+  .temaMea { position:relative; margin:4px 0 14px; padding:16px; border-radius:16px; overflow:hidden; } .temaMea b { display:block; font-size:19px; margin-bottom:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .temaMea span { display:inline-block; padding:10px 16px; border-radius:20px; font-weight:600; }
+  .temaNume { display:block; width:100%; height:48px; padding:0 14px; border:0; border-radius:14px; background:rgb(var(--tint) / .14); color:inherit; font:inherit; } .temaNume::placeholder { color:var(--dim); }
+  .temaCulori { display:flex; gap:10px; } .temaCulori label { flex:1; min-width:0; text-align:center; font-size:13px; color:var(--dim); } .temaCulori input { display:block; width:100%; height:48px; margin-bottom:6px; padding:3px; border:0; border-radius:12px; background:rgb(var(--tint) / .14); }
+  @supports not (rotate:1deg) { @media (orientation:portrait) { #screenSheet.full :is(img,video) { transform:rotate(90deg); } } }
 </style>
 </head>
 <body>
@@ -969,7 +1014,7 @@ const away = (() => {
   }
   setInterval(() => { if (!document.hidden && navigator.onLine) cloudSync(false); }, 30000);
   // --- Pagina se innoieste singura: intreaba la doua minute daca s-a publicat ceva si se reincarca doar cand nu te incurca ---
-  const MADE = "1798680200"; let looked = 0, seenTag = "", newer = "", toldNew = false;
+  const MADE = "1798681762"; let looked = 0, seenTag = "", newer = "", toldNew = false;
   async function renew() {
     if (document.hidden) return;
     if (!newer && Date.now() - looked > 120000) {
@@ -1820,6 +1865,26 @@ const THEMES = {
   spring: { name: "Primăvară", color: "#ffa6cf", top: "#12304a", bg: "#1d4a45", fall: "petals" }, summer: { name: "Vară", color: "#ffd25e", top: "#1d1d4d", bg: "#123d5c", fall: "fireflies" },
   autumn: { name: "Toamnă", color: "#ffb36b", top: "#1f1830", bg: "#3a2118", fall: "leaves" }, halloween: { name: "Halloween", color: "#ff9f45", top: "#0c0616", bg: "#1c0d2b", fall: "bats" },
 };
+const FALLS = { "": "Nimic", snow: "Ninsoare", fireworks: "Artificii", petals: "Petale", fireflies: "Licurici", leaves: "Frunze", bats: "Lilieci" };
+const toHex = rgb => "#" + rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join(""), mixHex = (a, b, part) => toHex(toRgb(a).map((v, i) => v + (toRgb(b)[i] - v) * part));
+/** Fundalul ales se inchide cat trebuie, ca scrisul deschis sa se citeasca pe el. */
+const deepHex = c => { let v = toRgb(c); while (light(v) > .09) v = v.map(x => x * .94); return toHex(v); };
+/** Tema dupa numele ei: una de anotimp sau una facuta de tine. */
+function themeOf(id) {
+  if (THEMES[id]) return THEMES[id]; const t = ui.themes.find(x => x.id === id);
+  return t && { name: t.name, color: t.color, top: deepHex(t.top), bg: deepHex(t.bg), fall: t.fall, own: t };
+}
+/** Culorile peisajului si ale cartonaselor, scoase din cele trei alese. */
+function themeVars(t) {
+  const top = deepHex(t.top), low = deepHex(t.bg), mid = deepHex(mixHex(t.top, t.bg, .5)), white = "#ffffff", black = "#000000";
+  return { "--sky": `linear-gradient(to bottom,${top},${mid} 55%,${low})`, "--card": mixHex(mid, black, .12) + "eb", "--chip": mixHex(mid, white, .1) + "e6", "--hi": mixHex(t.color, white, .85), "--halo2": t.color, "--mark": '"✦\\FE0E"',
+    "--halo": mixHex(t.color, white, .6), "--moon": mixHex(t.color, white, .75), "--crater": mixHex(t.color, white, .5), "--trunk": mixHex(low, black, .5), "--tree": mixHex(mixHex(low, t.color, .14), black, .25), "--treecap": mixHex(low, t.color, .55),
+    "--m1": mixHex(mid, white, .08), "--cap": mixHex(t.color, white, .5), "--m2": mixHex(low, white, .1), "--m3": mixHex(low, white, .05), "--m4": low };
+}
+const cleanThemes = list => (Array.isArray(list) ? list : []).filter(t => t && /^c-[a-z0-9]{4,12}$/.test(t.id)).slice(0, 8).map(t => {
+  const hex = (c, none) => /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : none;
+  return { id: t.id, name: String(t.name ?? "").trim().slice(0, 20) || "Tema mea", color: hex(t.color, "#2fe57f"), top: hex(t.top, "#0d5230"), bg: hex(t.bg, "#050d08"), fall: t.fall in FALLS ? t.fall : "", scene: t.scene !== false };
+});
 function seasonOn(day = new Date()) {
   const at = (day.getMonth() + 1) * 100 + day.getDate();
   return at >= 1230 || at <= 102 ? "newyear" : at >= 1024 && at <= 1101 ? "halloween" : at >= 1201 || at < 301 ? "winter" : at < 601 ? "spring" : at < 901 ? "summer" : "autumn";
@@ -1834,10 +1899,10 @@ function cleanLook(from) {
     for (const [i, x] of all.entries()) if (!known.includes(x)) known.splice(i ? known.indexOf(all[i - 1]) + 1 : 0, 0, x);
     return known; };
   const some = (list, all) => (Array.isArray(list) ? list : []).filter(x => all.includes(x));
-  const look = {
+  const themes = cleanThemes(from.themes), look = { themes,
     color: /^#[0-9a-f]{6}$/i.test(from.color) ? from.color.toLowerCase() : "#2fe57f", cover: from.cover === true,
     back: pick(from.back, ["glow", "plain", "black"], "glow"), art: pick(from.art, ["card", "round", "square", "disc"], "card"),
-    theme: pick(from.theme, ["auto", "normal", ...Object.keys(THEMES)], from.winter === false ? "normal" : "auto"), large: from.large === true, motion: from.motion !== false, start: pick(from.start, Object.keys(TABS), "Home"),
+    theme: pick(from.theme, ["auto", "normal", ...Object.keys(THEMES), ...themes.map(t => t.id)], from.winter === false ? "normal" : "auto"), large: from.large === true, motion: from.motion !== false, start: pick(from.start, Object.keys(TABS), "Home"),
     tabs: order(from.tabs, Object.keys(TABS)), noTabs: some(from.noTabs, Object.keys(TABS)),
     parts: order(from.parts, Object.keys(PARTS)), noParts: some(from.noParts, Object.keys(PARTS)), noChips: some(from.noChips, Object.keys(CHIPS)),
   };
@@ -1862,7 +1927,7 @@ let sentColors = "";
 function paintLook() {
   const root = document.documentElement.style, names = ["--green", "--top", "--bg", "--fg", "--dim", "--ink", "--tint", "--mini", "--sheet", "--field", "--glow"];
   // Tematica are culorile ei; alegerile tale raman pastrate pentru cand o opresti.
-  const theme = THEMES[themeNow()], byCover = !theme && ui.cover && coverHue, color = theme?.color ?? ui.color;
+  const theme = themeOf(themeNow()), byCover = !theme && ui.cover && coverHue, color = theme?.color ?? ui.color;
   const [h, s, first] = byCover ? coverHue : toHsl(toRgb(color)), hex = rgb => "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("");
   let top = "#0d5230", bg = "#050d08";
   for (const n of names) root.removeProperty(n);
@@ -1887,6 +1952,8 @@ function applyLook() {
   const theme = themeShown = themeNow();
   body.toggle("themed", !!theme); body.toggle("snowy", ["winter", "newyear"].includes(theme));
   for (const t in THEMES) body.toggle("t-" + t, t === theme);
+  const mineNow = themeOf(theme)?.own, paint = mineNow ? themeVars(mineNow) : {}, style = document.body.style; body.toggle("nopeisaj", !!mineNow && !mineNow.scene);
+  for (const n of ["--sky", "--card", "--chip", "--hi", "--halo2", "--mark", "--halo", "--moon", "--crater", "--trunk", "--tree", "--treecap", "--m1", "--cap", "--m2", "--m3", "--m4"]) if (paint[n]) style.setProperty(n, paint[n]); else style.removeProperty(n);
   for (const c of ["plain", "black"]) body.toggle(c, !theme && ui.back === c);
   for (const c of ["round", "square", "disc"]) body.toggle(c, ui.art === c);
   body.toggle("large", ui.large); body.toggle("still", !ui.motion);
@@ -1942,6 +2009,7 @@ function weather() {
     });
   };
   const step = now => {
+    if (document.body.classList.contains("pcfull")) { frame = requestAnimationFrame(step); return; } // ecranul PC-ului acopera tot
     if (now - last < 30) { frame = requestAnimationFrame(step); return; } // cel mult 30 de cadre pe secunda
     const dt = Math.max(0, Math.min(.05, (now - last) / 1000)), k = KINDS[kind]; last = now; // dupa o pauza, nimic nu sare
     draw.clearRect(0, 0, width, height);
@@ -1951,8 +2019,9 @@ function weather() {
   };
   weather.run = () => {
     cancelAnimationFrame(frame);
-    const wanted = themeNow() ? THEMES[themeNow()].fall : seasonOn() === "winter" ? "snow" : ""; // iarna ninge si fara tematica
+    const wanted = themeNow() ? themeOf(themeNow())?.fall ?? "" : seasonOn() === "winter" ? "snow" : ""; // iarna ninge si fara tematica
     if (wanted !== kind) { kind = wanted; fill(); }
+    if (getComputedStyle(canvas).display === "none") return; // pagina PC din site: animatia o face site-ul
     if (document.body.classList.contains("idle") || document.body.classList.contains("night")) return; // imaginea ramane pe loc
     if (kind && ui.motion && !calm.matches) { last = performance.now(); frame = requestAnimationFrame(step); } else draw.clearRect(0, 0, width, height);
   };
@@ -3052,6 +3121,29 @@ function brandGroup() {
     make("div", { className: "tags" }, tag("Alege altă poză", false, () => pick.click()), tag("Fără logo", !!brand.bare, () => { setBrand({ bare: !brand.bare }); showLook(); }), tag("Cum era la început", false, () => { setBrand({ name: "", logo: "", bare: false }); showLook(); })));
 }
 showBrand(); for (const id of ["brandName", "brandLogo"]) $(id).onclick = () => $("uiOpen").click();
+/** Facerea unei teme: trei culori, ce cade peste pagina si peisajul. Se vede pe loc intr-un model mic, apoi se salveaza. */
+function openTheme(old) {
+  if (!old && ui.themes.length >= 8) { toast("Ai deja 8 teme. Șterge una ca să faci alta."); return; }
+  const from = THEMES[themeNow()], now = old ? { ...old } : { id: "c-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), x => (x % 36).toString(36)).join(""), name: "", color: from?.color ?? ui.color, top: from?.top ?? "#0d5230", bg: from?.bg ?? "#12402a", fall: from?.fall ?? "", scene: true };
+  const title = make("b"), pill = make("span", { textContent: "Buton" }), model = make("div", { className: "temaMea" }, title, pill), said = make("p", { className: "sync" });
+  const paint = () => {
+    const v = themeVars(now); model.style.background = v["--sky"]; model.style.color = v["--hi"]; title.textContent = "✦ " + (now.name.trim() || "Tema mea");
+    let rgb = toRgb(now.color); while (light(rgb) < .34) rgb = rgb.map(x => x + (255 - x) * .06 + .5); pill.style.background = toHex(rgb); pill.style.color = "#101010";
+    said.textContent = [now.top, now.bg].some(c => deepHex(c) !== c) ? "Fundalul ales e deschis la culoare. Îl închid puțin, ca să se citească scrisul." : "Scrisul se citește bine pe culorile acestea.";
+  };
+  const name = make("input", { className: "temaNume", value: now.name, placeholder: "Numele temei", maxLength: 20, autocomplete: "off", enterKeyHint: "done", oninput: e => { now.name = e.target.value; paint(); }, onkeydown: e => { if (e.key === "Enter") e.target.blur(); } }); name.setAttribute("aria-label", "Numele temei");
+  const colour = (key, text) => { const i = make("input", { type: "color", value: now[key] }); i.oninput = i.onchange = () => { if (/^#[0-9a-f]{6}$/i.test(i.value)) now[key] = i.value.toLowerCase(); i.style.background = i.style.color = now[key]; paint(); }; i.style.background = i.style.color = now[key]; return make("label", {}, i, document.createTextNode(text)); };
+  const tags = (options, key) => { const box = make("div", { className: "tags" }), draw = () => box.replaceChildren(...options.map(([v, text]) => { const b = make("button", { textContent: text, className: now[key] === v ? "on" : "", onclick: () => { now[key] = v; draw(); } }); b.setAttribute("aria-pressed", now[key] === v); return b; })); draw(); return box; };
+  const head = text => make("h3", { textContent: text, style: "margin:16px 0 8px" });
+  $("keysTitle").textContent = old ? "Modifică tema" : "Tema ta";
+  $("keysBody").replaceChildren(model, name, head("Culori"), make("div", { className: "temaCulori" }, colour("color", "Butoane"), colour("top", "Cer, sus"), colour("bg", "Cer, jos")), said,
+    head("Ce cade pe ecran"), tags(Object.entries(FALLS), "fall"), head("Peisajul din spate"), tags([[true, "Cu munți și brazi"], [false, "Doar culori"]], "scene"),
+    make("div", { className: "actions", style: "margin-top:16px" }, make("button", { className: "main", textContent: "Salvează tema", onclick: () => {
+      setLook({ themes: old ? ui.themes.map(t => t.id === old.id ? now : t) : [...ui.themes, now], theme: now.id, cover: false }); $("keysSheet").close(); toast("Tema e pusă");
+    } }), make("button", { textContent: "Renunță", onclick: () => $("keysSheet").close() })),
+    ...(old ? [sureButton("danger", "", "Șterge tema", () => { setLook({ themes: ui.themes.filter(t => t.id !== old.id), theme: "auto" }); $("keysSheet").close(); toast("Tema a fost ștearsă"); })] : []));
+  paint(); $("keysSheet").showModal(); $("keysSheet").scrollTop = 0;
+}
 function showLook() {
   const top = $("uiSheet").scrollTop;
   const group = (title, ...children) => make("div", { className: "group" }, make("h3", { textContent: title }), ...children);
@@ -3074,7 +3166,8 @@ function showLook() {
   const own = make("label", { className: custom ? "on" : "", title: "Altă culoare" }, icon(PLUS), picker);
   own.style.cssText = custom ? `--c:${ui.color}` : "--c:conic-gradient(#ff6b5a,#facc15,#2fe57f,#38bdf8,#a78bfa,#f472b6,#ff6b5a)";
   $("uiBody").replaceChildren(brandGroup(),
-    group("Tematică", choice([["auto", "Automată"], ["normal", "Obișnuită"], ...Object.entries(THEMES).map(([id, t]) => [id, t.name])], ui.theme, theme => setLook({ theme })),
+    group("Tematică", choice([["auto", "Automată"], ["normal", "Obișnuită"], ...Object.entries(THEMES).map(([id, t]) => [id, t.name]), ...ui.themes.map(t => [t.id, t.name])], ui.theme, theme => setLook({ theme })),
+      make("div", { className: "actions" }, make("button", { textContent: "＋ Creează o temă", onclick: () => openTheme() }), ...(themeOf(ui.theme)?.own ? [make("button", { textContent: "Modifică tema", onclick: () => openTheme(themeOf(ui.theme).own) })] : [])),
       make("p", { className: "sync", textContent: ui.theme === "auto" ? `Acum: ${THEMES[seasonOn()].name}. Se schimbă singură cu anotimpul, de Revelion și de Halloween.` : "„Automată” se schimbă singură cu anotimpul, de Revelion și de Halloween." })),
     group("Culoare", make("div", { className: "swatches" }, ...Object.entries(COLORS).map(([c, name]) => {
       const on = !themed && !ui.cover && ui.color === c, b = make("button", { className: on ? "on" : "", onclick: () => setLook({ color: c, cover: false, theme: "normal" }) });
@@ -3089,7 +3182,7 @@ function showLook() {
     group("Pagina de pornire", choice(ui.tabs.filter(t => !ui.noTabs.includes(t)).map(t => [t, TABS[t]]), ui.start, start => setLook({ start }))),
     make("div", { className: "actions" }, make("button", { textContent: "Noutăți", onclick: () => { $("uiSheet").close(); openNews(); } })),
     away.scanRow(), away.cloudRow(), away.saverGroup(), ...away.devGroup(), make("p", { className: "sync" }, make("a", { href: "confidentialitate.html", textContent: "Confidențialitate și termeni", style: "color:inherit" })),
-    sureButton("danger", "", "Revino la aspectul inițial", () => { coverHue = null; setLook(Object.fromEntries(Object.keys(ui).map(k => [k, undefined]))); }));
+    sureButton("danger", "", "Revino la aspectul inițial", () => { coverHue = null; setLook(Object.fromEntries(Object.keys(ui).filter(k => k !== "themes").map(k => [k, undefined]))); }));
   const chips = $("uiBody").children[7].querySelectorAll(".tags button");
   Object.keys(CHIPS).forEach((id, i) => { const on = !ui.noChips.includes(id); chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on); chips[i].onclick = () => setLook({ noChips: toggle(ui.noChips, id) }); });
   $("uiSheet").scrollTop = top;
@@ -3923,6 +4016,8 @@ function pickTown() {
 
 // --- Noutati: ce s-a adaugat, cele mai noi primele. La fiecare functie noua se pune un rand sus: [ziua, titlul, explicatia, unde ("site", "pc" sau "" pentru amandoua)] ---
 const NEWS = [
+  ["2026-12-31", "Fă-ți propria temă", "Atinge paleta de sus, apoi „Creează o temă”: alegi culorile, ce cade pe ecran și peisajul.", "site"],
+  ["2026-12-31", "Merge și pe telefoane mai vechi", "Căutarea, playlisturile și conectarea la PC merg acum și pe iPhone cu iOS 14.5 sau 15 și pe browsere neactualizate.", "site"],
   ["2026-12-31", "Reparat: tema aleasă apare și la PC", "Secțiunea PC folosește tema ta din site. PC-ul are nevoie de Velvet 17, care vine singur dacă ai Velvet 16.", "site"],
   ["2026-12-31", "Velvet 16: se actualizează singur", "Instalează-l o dată din iconița Velvet, „Caută versiune nouă”. Următoarele versiuni vin singure, când nu ești în joc.", "site"],
   ["2026-12-31", "Velvet 15: PC-ul de la distanță, fără așteptare la fiecare pornire", "PC-ul își păstrează adresa după repornire. Doar prima legătură poate dura până la 30 de minute. Pe PC: clic dreapta pe iconița Velvet, „Caută versiune nouă”.", "site"],
@@ -4328,6 +4423,7 @@ if (sessionStorage.getItem("updated")) { sessionStorage.removeItem("updated"); t
 })();
 setInterval(tick, 250);
 document.addEventListener("visibilitychange", () => document.hidden || refresh());
+window.velvetGata = true;
 </script>
 </body>
 </html>
